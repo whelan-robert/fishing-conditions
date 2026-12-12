@@ -18,14 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.window.core.layout.WindowWidthSizeClass
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -66,12 +65,14 @@ enum class AppDestination(
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun AdaptiveFishingApp(
-    shortcutEvents: Flow<AppShortcut> = emptyFlow()
+    shortcutEvents: Flow<AppShortcut> = emptyFlow(),
+    adaptiveInfo: WindowAdaptiveInfo = currentWindowAdaptiveInfo()
 ) {
-    val adaptiveInfo = currentWindowAdaptiveInfo()
-    val isCompactWidth = adaptiveInfo.windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.COMPACT
+    val isCompactWidth = AdaptiveLayoutPolicy.isCompactWidth(adaptiveInfo)
 
-    val navigator = rememberListDetailPaneScaffoldNavigator<String>()
+    val navigator = rememberListDetailPaneScaffoldNavigator<String>(
+        scaffoldDirective = calculatePaneScaffoldDirective(adaptiveInfo)
+    )
     val scope = rememberCoroutineScope()
     val isDualPane = navigator.scaffoldDirective.maxHorizontalPartitions > 1
 
@@ -130,15 +131,11 @@ fun AdaptiveFishingApp(
         }
     }
 
-    val hideSuiteOnCompactSubPane = isCompactWidth &&
-        currentDestination == AppDestination.SPOTS &&
-        navigator.currentDestination?.pane != ListDetailPaneScaffoldRole.List
-
-    val layoutType = if (hideSuiteOnCompactSubPane) {
-        NavigationSuiteType.None
-    } else {
-        NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo)
-    }
+    val layoutType = AdaptiveLayoutPolicy.resolveNavigationSuiteType(
+        adaptiveInfo = adaptiveInfo,
+        currentDestination = currentDestination,
+        currentPane = navigator.currentDestination?.pane
+    )
 
     PlatformBackHandler(
         enabled = currentDestination != AppDestination.SPOTS || navigator.canNavigateBack()

@@ -1,0 +1,36 @@
+name: Feature Request
+description: Suggest a new regional station, data provider, or angler workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Help shape Fishing Conditions while keeping everything 100% local-first and account-free.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Puget Sound / Washington Saltwater
+        - Washington / Idaho Rivers & Lakes
+        - Baja Sur / Mexico
+        - Charts & Verdict Rules
+        - Maps & Station Discovery
+        - Desktop / iPad / Foldable UX
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Angler Workflow / Problem
+      description: What decision or condition check are you trying to make on the water or before launching?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the data source, UI behavior, or rule threshold you'd like to see.
+    validations:
+      required: true

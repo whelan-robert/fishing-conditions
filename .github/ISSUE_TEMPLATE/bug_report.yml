@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a crash, forecast inaccuracy, or UI issue in Fishing Conditions
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report an issue in Fishing Conditions.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - iOS / iPadOS
+        - macOS Desktop
+        - Windows Desktop
+        - Linux Desktop
+        - Website (fishingconditions.org)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App Version / OS Version
+      placeholder: "e.g. v1.0.0 on Android 16 (Pixel 11 Pro XL) or macOS 15"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and which fishing spot or station (if any) triggered it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true

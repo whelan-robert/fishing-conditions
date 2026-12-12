@@ -37,6 +37,6 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 
 ## P3 — Engineering Hardening & Open-Source Polish
 
-- [ ] **Migration & Adaptive UI Tests:** Room KMP `1 → 2` migration tests and Compose UI adaptive window-size-class tests
-- [ ] **Build & Website Automation:** Add `-Xexpect-actual-classes` opt-in in `:shared`/`:composeUi` and automate Firebase Hosting deploys for `website/` on pushes to `main`
-- [ ] **Contributor Docs:** Add `CONTRIBUTING.md`, issue/PR templates, and `CHANGELOG.md`
+- [x] **Migration & Adaptive UI Tests:** Room KMP `1 → 2` migration tests and Compose UI adaptive window-size-class tests
+- [x] **Build & Website Automation:** Add `-Xexpect-actual-classes` opt-in in `:shared`/`:composeUi` and automate Firebase Hosting deploys for `website/` on pushes to `main`
+- [x] **Contributor Docs:** Add `CONTRIBUTING.md`, issue/PR templates, and `CHANGELOG.md`

@@ -8,6 +8,10 @@ plugins {
 }
 
 kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     androidTarget {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -35,10 +39,10 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
 
-            implementation(libs.compose.material3.adaptive)
-            implementation(libs.compose.material3.adaptive.layout)
+            api(libs.compose.material3.adaptive)
+            api(libs.compose.material3.adaptive.layout)
             implementation(libs.compose.material3.adaptive.navigation)
-            implementation(libs.compose.material3.adaptive.navigation.suite)
+            api(libs.compose.material3.adaptive.navigation.suite)
         }
 
         androidMain.dependencies {
