@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import org.fishingconditions.android.widget.FavoritesWidgetUpdater
 import org.fishingconditions.ui.navigation.AdaptiveFishingApp
 import org.fishingconditions.ui.theme.FishingConditionsTheme
 
@@ -16,5 +17,10 @@ class MainActivity : ComponentActivity() {
                 AdaptiveFishingApp()
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        FavoritesWidgetUpdater.requestUpdate(this)
     }
 }

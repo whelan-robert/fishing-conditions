@@ -12,6 +12,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.fishingconditions.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -38,6 +39,8 @@ targets:
             - "$(SRCROOT)/../shared/build/bin/iosSimulatorArm64/releaseFramework"
           "FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]":
             - "$(SRCROOT)/../shared/build/bin/iosArm64/releaseFramework"
+    dependencies:
+      - target: FishingConditionsWidget
     preBuildScripts:
       - name: Build KMP Shared Framework
         script: |
@@ -57,3 +60,23 @@ targets:
             BUILD_TYPE="Debug"
           fi
           ./gradlew ":shared:link${BUILD_TYPE}Framework${ARCH_TARGET}" --no-daemon
+
+  FishingConditionsWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - FishingConditionsWidget
+    info:
+      path: FishingConditionsWidget/Info.plist
+      properties:
+        CFBundleDisplayName: "Fishing Conditions Widget"
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.fishingconditions.ios.widget
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"

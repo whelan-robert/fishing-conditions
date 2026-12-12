@@ -1,7 +1,16 @@
 import SwiftUI
+import WidgetKit
 import Shared
 
 struct SpotListView: View {
+    @Binding var selectedSpotId: String?
+    let isRegularWidth: Bool
+
+    init(selectedSpotId: Binding<String?> = .constant(nil), isRegularWidth: Bool = false) {
+        self._selectedSpotId = selectedSpotId
+        self.isRegularWidth = isRegularWidth
+    }
+
     @StateObject private var holder = ViewModelStoreHolder {
         SharedViewModels.shared.spotListHolder()
     }
@@ -89,9 +98,9 @@ struct SpotListView: View {
                     )
                 )
             } else {
-                List {
+                List(selection: $selectedSpotId) {
                     ForEach(uiState.filteredSpots, id: \.spot.id) { item in
-                        NavigationLink(destination: SpotDetailView(spotId: item.spot.id)) {
+                        NavigationLink(value: item.spot.id) {
                             SpotSummaryRow(
                                 item: item,
                                 preferences: uiState.preferences,
@@ -107,6 +116,9 @@ struct SpotListView: View {
                     .onDelete { offsets in
                         for index in offsets {
                             let spotId = uiState.filteredSpots[index].spot.id
+                            if selectedSpotId == spotId {
+                                selectedSpotId = nil
+                            }
                             holder.viewModel.deleteSpot(spotId: spotId)
                         }
                     }
@@ -114,6 +126,7 @@ struct SpotListView: View {
                 .listStyle(.insetGrouped)
                 .refreshable {
                     holder.viewModel.refreshVisible(force: true)
+                    await syncWidgetSnapshot()
                 }
             }
         }
@@ -179,8 +192,23 @@ struct SpotListView: View {
         .task {
             for await state in holder.viewModel.uiState {
                 uiState = state
+                if isRegularWidth, selectedSpotId == nil, let firstId = state.filteredSpots.first?.spot.id {
+                    selectedSpotId = firstId
+                }
+                if !state.isLoading && !state.isRefreshing {
+                    await syncWidgetSnapshot()
+                }
             }
         }
+    }
+
+    private func syncWidgetSnapshot() async {
+        guard let rawJson = try? await SharedViewModels.shared.getFavoritesWidgetJson(maxItems: 3) else {
+            return
+        }
+        let defaults = UserDefaults(suiteName: "group.org.fishingconditions.ios") ?? UserDefaults.standard
+        defaults.set(rawJson, forKey: "favorites_widget_snapshot_json")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 

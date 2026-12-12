@@ -59,6 +59,9 @@ object SharedViewModels : KoinComponent {
     suspend fun getPreferences(): UserPreferences =
         get<FishingRepository>().getPreferences()
 
+    suspend fun getFavoritesWidgetJson(maxItems: Int = 3): String =
+        get<FishingRepository>().buildFavoritesWidgetJson(maxItems = maxItems)
+
     private inline fun <reified T : ViewModel> createHolder(
         crossinline factory: () -> T
     ): IosViewModelHolder<T> {

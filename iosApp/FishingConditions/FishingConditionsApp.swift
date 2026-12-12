@@ -10,9 +10,7 @@ struct FishingConditionsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                SpotListView()
-            }
+            AdaptiveRootView()
         }
     }
 }

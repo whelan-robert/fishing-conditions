@@ -26,6 +26,8 @@ import org.fishingconditions.domain.model.BackupImportResult
 import org.fishingconditions.domain.model.DiscoveredStation
 import org.fishingconditions.domain.model.DiscoverySource
 import org.fishingconditions.domain.model.ExportedBackup
+import org.fishingconditions.domain.model.FavoritesWidgetMapper
+import org.fishingconditions.domain.model.FavoritesWidgetSnapshot
 import org.fishingconditions.domain.model.FishingSpot
 import org.fishingconditions.domain.model.PinStationMatcher
 import org.fishingconditions.domain.model.PinStationPairing
@@ -383,6 +385,31 @@ class FishingRepository(
 
         return triggered
     }
+
+    suspend fun buildFavoritesWidgetSnapshot(
+        maxItems: Int = 3,
+        refreshIfStale: Boolean = false
+    ): FavoritesWidgetSnapshot {
+        ensureSeeded()
+        val favorites = spotDao.getAll().map { it.toDomain(json) }.filter { it.isFavorite }
+        if (refreshIfStale && favorites.isNotEmpty()) {
+            refreshSpots(favorites.take(maxItems.coerceAtLeast(1)).map { it.id }, force = false)
+        }
+        val withConditions = favorites.map { spot ->
+            val snapshot = cacheDao.getBySpotId(spot.id)?.let { decodeSnapshot(it.payloadJson) }
+            SpotWithConditions(spot = spot, snapshot = snapshot)
+        }
+        val prefs = getPreferences()
+        return FavoritesWidgetMapper.build(
+            spots = withConditions,
+            preferences = prefs,
+            nowEpochMs = clock.now().toEpochMilliseconds(),
+            maxItems = maxItems
+        )
+    }
+
+    suspend fun buildFavoritesWidgetJson(maxItems: Int = 3): String =
+        json.encodeToString(buildFavoritesWidgetSnapshot(maxItems = maxItems))
 
     suspend fun exportBackup(): ExportedBackup {
         ensureSeeded()
