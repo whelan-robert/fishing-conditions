@@ -37,7 +37,12 @@ data class UserPreferences(
     val windUnit: WindUnit = WindUnit.KNOTS,
     val tempUnit: TempUnit = TempUnit.FAHRENHEIT,
     val heightUnit: HeightUnit = HeightUnit.FEET,
-    val pressureUnit: PressureUnit = PressureUnit.INHG
+    val pressureUnit: PressureUnit = PressureUnit.INHG,
+    val alertsEnabled: Boolean = false,
+    val alertGoWindows: Boolean = true,
+    val alertNwsAdvisories: Boolean = true,
+    val alertRiverBlowout: Boolean = true,
+    val alertCheckIntervalHours: Int = 6
 )
 
 object UnitFormatter {

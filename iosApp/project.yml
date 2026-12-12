@@ -22,6 +22,8 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_BGTaskSchedulerPermittedIdentifiers: "org.fishingconditions.ios.refresh"
+        INFOPLIST_KEY_UIBackgroundModes: "fetch"
         "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]":
           - "$(SRCROOT)/../shared/build/bin/iosSimulatorArm64/debugFramework"
         "FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]":

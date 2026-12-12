@@ -56,7 +56,19 @@ data class UserPreferencesEntity(
     val windUnit: String,
     val tempUnit: String,
     val heightUnit: String,
-    val pressureUnit: String
+    val pressureUnit: String,
+    val alertsEnabled: Boolean = false,
+    val alertGoWindows: Boolean = true,
+    val alertNwsAdvisories: Boolean = true,
+    val alertRiverBlowout: Boolean = true,
+    val alertCheckIntervalHours: Int = 6
+)
+
+@Entity(tableName = "alert_dispatch_log")
+data class AlertDispatchEntity(
+    @PrimaryKey val alertKey: String,
+    val spotId: String,
+    val dispatchedAtEpochMs: Long
 )
 
 fun SpotEntity.toDomain(json: Json): FishingSpot {
@@ -103,7 +115,12 @@ fun UserPreferencesEntity.toDomain(): UserPreferences = UserPreferences(
     windUnit = WindUnit.entries.firstOrNull { it.name == windUnit } ?: WindUnit.KNOTS,
     tempUnit = TempUnit.entries.firstOrNull { it.name == tempUnit } ?: TempUnit.FAHRENHEIT,
     heightUnit = HeightUnit.entries.firstOrNull { it.name == heightUnit } ?: HeightUnit.FEET,
-    pressureUnit = PressureUnit.entries.firstOrNull { it.name == pressureUnit } ?: PressureUnit.INHG
+    pressureUnit = PressureUnit.entries.firstOrNull { it.name == pressureUnit } ?: PressureUnit.INHG,
+    alertsEnabled = alertsEnabled,
+    alertGoWindows = alertGoWindows,
+    alertNwsAdvisories = alertNwsAdvisories,
+    alertRiverBlowout = alertRiverBlowout,
+    alertCheckIntervalHours = alertCheckIntervalHours
 )
 
 fun UserPreferences.toEntity(): UserPreferencesEntity = UserPreferencesEntity(
@@ -111,5 +128,10 @@ fun UserPreferences.toEntity(): UserPreferencesEntity = UserPreferencesEntity(
     windUnit = windUnit.name,
     tempUnit = tempUnit.name,
     heightUnit = heightUnit.name,
-    pressureUnit = pressureUnit.name
+    pressureUnit = pressureUnit.name,
+    alertsEnabled = alertsEnabled,
+    alertGoWindows = alertGoWindows,
+    alertNwsAdvisories = alertNwsAdvisories,
+    alertRiverBlowout = alertRiverBlowout,
+    alertCheckIntervalHours = alertCheckIntervalHours
 )

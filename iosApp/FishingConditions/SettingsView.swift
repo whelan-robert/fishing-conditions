@@ -34,11 +34,18 @@ struct SettingsView: View {
             windUnit: .knots,
             tempUnit: .fahrenheit,
             heightUnit: .feet,
-            pressureUnit: .inhg
+            pressureUnit: .inhg,
+            alertsEnabled: false,
+            alertGoWindows: true,
+            alertNwsAdvisories: true,
+            alertRiverBlowout: true,
+            alertCheckIntervalHours: 6
         ),
         isBackupBusy: false,
         backupStatusMessage: nil,
-        backupErrorMessage: nil
+        backupErrorMessage: nil,
+        isCheckingAlerts: false,
+        alertStatusMessage: nil
     )
 
     @State private var exportDocument: BackupJsonDocument?
@@ -83,6 +90,121 @@ struct SettingsView: View {
                 )) {
                     Text("inHg").tag(PressureUnit.inhg)
                     Text("hPa").tag(PressureUnit.hpa)
+                }
+            }
+
+            Section("Local Condition Alerts") {
+                Text("Evaluate Favorites on-device for GO daylight windows, NWS advisories, and river blowouts.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                Toggle("Enable Favorite Condition Alerts", isOn: Binding(
+                    get: { uiState.preferences.alertsEnabled },
+                    set: { wantEnabled in
+                        if wantEnabled {
+                            Task {
+                                let granted = await LocalAlertManager.shared.requestPermission()
+                                if granted {
+                                    holder.viewModel.setAlertsEnabled(enabled: true)
+                                    let updated = uiState.preferences.doCopy(
+                                        windUnit: uiState.preferences.windUnit,
+                                        tempUnit: uiState.preferences.tempUnit,
+                                        heightUnit: uiState.preferences.heightUnit,
+                                        pressureUnit: uiState.preferences.pressureUnit,
+                                        alertsEnabled: true,
+                                        alertGoWindows: uiState.preferences.alertGoWindows,
+                                        alertNwsAdvisories: uiState.preferences.alertNwsAdvisories,
+                                        alertRiverBlowout: uiState.preferences.alertRiverBlowout,
+                                        alertCheckIntervalHours: uiState.preferences.alertCheckIntervalHours
+                                    )
+                                    LocalAlertManager.shared.syncSchedule(preferences: updated)
+                                } else {
+                                    holder.viewModel.reportAlertStatus(message: "Notification permission denied — enable it in iOS Settings.")
+                                }
+                            }
+                        } else {
+                            holder.viewModel.setAlertsEnabled(enabled: false)
+                            let updated = uiState.preferences.doCopy(
+                                windUnit: uiState.preferences.windUnit,
+                                tempUnit: uiState.preferences.tempUnit,
+                                heightUnit: uiState.preferences.heightUnit,
+                                pressureUnit: uiState.preferences.pressureUnit,
+                                alertsEnabled: false,
+                                alertGoWindows: uiState.preferences.alertGoWindows,
+                                alertNwsAdvisories: uiState.preferences.alertNwsAdvisories,
+                                alertRiverBlowout: uiState.preferences.alertRiverBlowout,
+                                alertCheckIntervalHours: uiState.preferences.alertCheckIntervalHours
+                            )
+                            LocalAlertManager.shared.syncSchedule(preferences: updated)
+                        }
+                    }
+                ))
+
+                if uiState.preferences.alertsEnabled {
+                    Toggle("New GO Daylight Windows", isOn: Binding(
+                        get: { uiState.preferences.alertGoWindows },
+                        set: { holder.viewModel.setAlertGoWindows(enabled: $0) }
+                    ))
+                    Toggle("NWS Weather & Marine Advisories", isOn: Binding(
+                        get: { uiState.preferences.alertNwsAdvisories },
+                        set: { holder.viewModel.setAlertNwsAdvisories(enabled: $0) }
+                    ))
+                    Toggle("River Blowout / Rapid Rise", isOn: Binding(
+                        get: { uiState.preferences.alertRiverBlowout },
+                        set: { holder.viewModel.setAlertRiverBlowout(enabled: $0) }
+                    ))
+
+                    Picker("Background Check Cadence", selection: Binding(
+                        get: { Int(uiState.preferences.alertCheckIntervalHours) },
+                        set: { hours in
+                            holder.viewModel.setAlertCheckIntervalHours(hours: Int32(hours))
+                            let updated = uiState.preferences.doCopy(
+                                windUnit: uiState.preferences.windUnit,
+                                tempUnit: uiState.preferences.tempUnit,
+                                heightUnit: uiState.preferences.heightUnit,
+                                pressureUnit: uiState.preferences.pressureUnit,
+                                alertsEnabled: uiState.preferences.alertsEnabled,
+                                alertGoWindows: uiState.preferences.alertGoWindows,
+                                alertNwsAdvisories: uiState.preferences.alertNwsAdvisories,
+                                alertRiverBlowout: uiState.preferences.alertRiverBlowout,
+                                alertCheckIntervalHours: Int32(hours)
+                            )
+                            LocalAlertManager.shared.syncSchedule(preferences: updated)
+                        }
+                    )) {
+                        Text("Every 3h").tag(3)
+                        Text("Every 6h").tag(6)
+                        Text("Every 12h").tag(12)
+                    }
+
+                    Button {
+                        Task {
+                            do {
+                                let alerts = try await holder.viewModel.checkAlertsNow()
+                                LocalAlertManager.shared.postLocalAlerts(alerts)
+                            } catch {
+                                holder.viewModel.reportAlertStatus(message: error.localizedDescription)
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            Label(
+                                uiState.isCheckingAlerts ? "Checking Favorites..." : "Check Favorites Now",
+                                systemImage: "bell.badge"
+                            )
+                            Spacer()
+                            if uiState.isCheckingAlerts {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(uiState.isCheckingAlerts)
+                }
+
+                if let alertMsg = uiState.alertStatusMessage {
+                    Text(alertMsg)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
 

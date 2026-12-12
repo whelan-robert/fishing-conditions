@@ -5,6 +5,7 @@ import Shared
 struct FishingConditionsApp: App {
     init() {
         KoinHelperKt.doInitKoin()
+        LocalAlertManager.shared.registerBackgroundTasks()
     }
 
     var body: some Scene {

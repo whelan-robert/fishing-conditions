@@ -1,5 +1,7 @@
 package org.fishingconditions.data.repository
 
+import org.fishingconditions.data.local.AlertDispatchDao
+import org.fishingconditions.data.local.AlertDispatchEntity
 import org.fishingconditions.data.local.CachedConditionEntity
 import org.fishingconditions.data.local.ConditionCacheDao
 import org.fishingconditions.data.local.PreferencesDao
@@ -13,8 +15,10 @@ import org.fishingconditions.data.remote.NwsAlertsClient
 import org.fishingconditions.data.remote.OpenMeteoClient
 import org.fishingconditions.data.remote.UsgsWaterClient
 import org.fishingconditions.domain.engine.AstronomyEngine
+import org.fishingconditions.domain.engine.ConditionAlertEvaluator
 import org.fishingconditions.domain.engine.ConditionEvaluator
 import org.fishingconditions.domain.engine.HarmonicTidePredictor
+import org.fishingconditions.domain.engine.LocalConditionAlert
 import org.fishingconditions.domain.model.AppBackupBundle
 import org.fishingconditions.domain.model.BackupCodec
 import org.fishingconditions.domain.model.BackupImportMode
@@ -47,6 +51,7 @@ class FishingRepository(
     private val spotDao: SpotDao,
     private val cacheDao: ConditionCacheDao,
     private val preferencesDao: PreferencesDao,
+    private val alertDispatchDao: AlertDispatchDao,
     private val openMeteoClient: OpenMeteoClient,
     private val noaaCoopsClient: NoaaCoopsClient,
     private val noaaNdbcClient: NoaaNdbcClient,
@@ -55,6 +60,7 @@ class FishingRepository(
     private val astronomyEngine: AstronomyEngine,
     private val harmonicTidePredictor: HarmonicTidePredictor,
     private val conditionEvaluator: ConditionEvaluator,
+    private val conditionAlertEvaluator: ConditionAlertEvaluator,
     private val json: Json,
     private val clock: Clock = Clock.System
 ) {
@@ -329,8 +335,53 @@ class FishingRepository(
     fun observePreferences(): Flow<UserPreferences> =
         preferencesDao.observe().map { it?.toDomain() ?: UserPreferences() }
 
+    suspend fun getPreferences(): UserPreferences =
+        preferencesDao.get()?.toDomain() ?: UserPreferences()
+
     suspend fun updatePreferences(preferences: UserPreferences) {
         preferencesDao.upsert(preferences.toEntity())
+    }
+
+    suspend fun checkFavoriteConditionAlerts(forceRefresh: Boolean = true): List<LocalConditionAlert> {
+        ensureSeeded()
+        val prefs = getPreferences()
+        if (!prefs.alertsEnabled) return emptyList()
+
+        val favorites = spotDao.getAll().map { it.toDomain(json) }.filter { it.isFavorite }
+        if (favorites.isEmpty()) return emptyList()
+
+        refreshSpots(favorites.map { it.id }, force = forceRefresh)
+
+        val favoriteWithConditions = favorites.map { spot ->
+            val snapshot = cacheDao.getBySpotId(spot.id)?.let { decodeSnapshot(it.payloadJson) }
+            SpotWithConditions(spot = spot, snapshot = snapshot)
+        }
+
+        val nowMs = clock.now().toEpochMilliseconds()
+        val dedupSince = nowMs - ALERT_DEDUP_WINDOW_MS
+        val recentKeys = alertDispatchDao.getDispatchedKeysSince(dedupSince).toSet()
+
+        val triggered = conditionAlertEvaluator.evaluate(
+            spots = favoriteWithConditions,
+            preferences = prefs,
+            nowEpochMs = nowMs,
+            alreadyDispatchedKeys = recentKeys
+        )
+
+        if (triggered.isNotEmpty()) {
+            alertDispatchDao.upsertAll(
+                triggered.map { alert ->
+                    AlertDispatchEntity(
+                        alertKey = alert.alertKey,
+                        spotId = alert.spotId,
+                        dispatchedAtEpochMs = nowMs
+                    )
+                }
+            )
+            alertDispatchDao.pruneOlderThan(dedupSince)
+        }
+
+        return triggered
     }
 
     suspend fun exportBackup(): ExportedBackup {
@@ -602,6 +653,7 @@ class FishingRepository(
 
     companion object {
         private const val CACHE_TTL_MS = 30 * 60_000L
+        private const val ALERT_DEDUP_WINDOW_MS = 7L * 24 * 60 * 60_000L
         private const val FORECAST_DAYS = 10
         private const val CURRENT_WEATHER_SCHEMA_VERSION = 3
     }

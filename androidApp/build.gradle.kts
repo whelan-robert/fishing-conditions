@@ -65,6 +65,7 @@ dependencies {
     implementation(project(":composeUi"))
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.koin.android)
     implementation(libs.osmdroid.android)

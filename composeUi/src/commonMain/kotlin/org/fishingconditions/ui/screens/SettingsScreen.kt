@@ -19,11 +19,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +35,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -58,6 +61,7 @@ import org.fishingconditions.domain.model.TempUnit
 import org.fishingconditions.domain.model.WindUnit
 import org.fishingconditions.presentation.SettingsViewModel
 import org.fishingconditions.ui.platform.rememberBackupFileLauncher
+import org.fishingconditions.ui.platform.rememberPlatformAlertController
 import org.fishingconditions.ui.theme.MaritimeColors
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -77,6 +81,7 @@ fun SettingsScreen(
     val prefs = state.preferences
     val scope = rememberCoroutineScope()
     var pendingImport by remember { mutableStateOf<PendingImportConfirmation?>(null) }
+    val alertController = rememberPlatformAlertController()
 
     val fileLauncher = rememberBackupFileLauncher(
         onExportResult = { res ->
@@ -204,6 +209,149 @@ fun SettingsScreen(
                     labelFor = { it.label },
                     onSelect = viewModel::setPressureUnit
                 )
+
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Local Condition Alerts",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Evaluate Favorites on-device for new GO daylight windows, NWS marine/weather advisories, and river blowouts.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Enable Favorite Condition Alerts",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            Switch(
+                                checked = prefs.alertsEnabled,
+                                onCheckedChange = { wantEnabled ->
+                                    if (wantEnabled) {
+                                        alertController.requestPermissionIfNeeded { granted ->
+                                            if (granted) {
+                                                viewModel.setAlertsEnabled(true)
+                                                alertController.syncSchedule(prefs.copy(alertsEnabled = true))
+                                            } else {
+                                                viewModel.reportAlertStatus("Notification permission denied — enable it in system settings.")
+                                            }
+                                        }
+                                    } else {
+                                        viewModel.setAlertsEnabled(false)
+                                        alertController.syncSchedule(prefs.copy(alertsEnabled = false))
+                                    }
+                                }
+                            )
+                        }
+
+                        if (prefs.alertsEnabled) {
+                            Spacer(Modifier.height(8.dp))
+                            HorizontalDivider()
+                            Spacer(Modifier.height(8.dp))
+
+                            AlertToggleRow(
+                                label = "New GO Daylight Windows",
+                                checked = prefs.alertGoWindows,
+                                onCheckedChange = viewModel::setAlertGoWindows
+                            )
+                            AlertToggleRow(
+                                label = "NWS Weather & Marine Advisories",
+                                checked = prefs.alertNwsAdvisories,
+                                onCheckedChange = viewModel::setAlertNwsAdvisories
+                            )
+                            AlertToggleRow(
+                                label = "River Blowout / Rapid Rise",
+                                checked = prefs.alertRiverBlowout,
+                                onCheckedChange = viewModel::setAlertRiverBlowout
+                            )
+
+                            Spacer(Modifier.height(8.dp))
+                            val intervals = listOf(3, 6, 12)
+                            UnitSelectorSection(
+                                title = "Background Check Cadence",
+                                options = intervals,
+                                selected = prefs.alertCheckIntervalHours.let { if (it in intervals) it else 6 },
+                                labelFor = { "${it}h" },
+                                onSelect = { hours ->
+                                    viewModel.setAlertCheckIntervalHours(hours)
+                                    alertController.syncSchedule(prefs.copy(alertCheckIntervalHours = hours))
+                                }
+                            )
+
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        val triggered = viewModel.checkAlertsNow()
+                                        if (triggered.isNotEmpty()) {
+                                            alertController.postLocalAlerts(triggered)
+                                        }
+                                    }
+                                },
+                                enabled = !state.isCheckingAlerts,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (state.isCheckingAlerts) "Checking Favorites..." else "Check Favorites Now")
+                            }
+                        }
+
+                        state.alertStatusMessage?.let { msg ->
+                            Spacer(Modifier.height(10.dp))
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = viewModel::clearAlertBanner) {
+                                        Text("OK")
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!alertController.supportsBackgroundNotifications) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Background notifications run on Android & iOS. On Desktop you can run on-demand checks here and sync alert settings via JSON backup.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
 
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -394,5 +542,30 @@ private fun <T> UnitSelectorSection(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AlertToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
     }
 }

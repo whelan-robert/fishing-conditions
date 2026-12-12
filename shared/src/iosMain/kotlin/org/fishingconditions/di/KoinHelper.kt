@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
+import org.fishingconditions.data.repository.FishingRepository
+import org.fishingconditions.domain.engine.LocalConditionAlert
+import org.fishingconditions.domain.model.UserPreferences
 import org.fishingconditions.presentation.EditSpotViewModel
 import org.fishingconditions.presentation.SettingsViewModel
 import org.fishingconditions.presentation.SpotDetailViewModel
@@ -49,6 +52,12 @@ object SharedViewModels : KoinComponent {
 
     fun spotMapHolder(spotId: String?): IosViewModelHolder<SpotMapViewModel> =
         createHolder { get<SpotMapViewModel> { parametersOf(spotId) } }
+
+    suspend fun runBackgroundAlertCheck(): List<LocalConditionAlert> =
+        get<FishingRepository>().checkFavoriteConditionAlerts(forceRefresh = true)
+
+    suspend fun getPreferences(): UserPreferences =
+        get<FishingRepository>().getPreferences()
 
     private inline fun <reified T : ViewModel> createHolder(
         crossinline factory: () -> T

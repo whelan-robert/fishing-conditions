@@ -10,6 +10,7 @@ import org.fishingconditions.data.remote.createHttpClient
 import org.fishingconditions.data.remote.createSharedJson
 import org.fishingconditions.data.repository.FishingRepository
 import org.fishingconditions.domain.engine.AstronomyEngine
+import org.fishingconditions.domain.engine.ConditionAlertEvaluator
 import org.fishingconditions.domain.engine.ConditionEvaluator
 import org.fishingconditions.domain.engine.HarmonicTidePredictor
 import org.fishingconditions.presentation.EditSpotViewModel
@@ -37,16 +38,19 @@ val sharedModule = module {
     single { AstronomyEngine() }
     single { HarmonicTidePredictor() }
     single { ConditionEvaluator() }
+    single { ConditionAlertEvaluator() }
 
     single { get<AppDatabase>().spotDao() }
     single { get<AppDatabase>().conditionCacheDao() }
     single { get<AppDatabase>().preferencesDao() }
+    single { get<AppDatabase>().alertDispatchDao() }
 
     single {
         FishingRepository(
             spotDao = get(),
             cacheDao = get(),
             preferencesDao = get(),
+            alertDispatchDao = get(),
             openMeteoClient = get(),
             noaaCoopsClient = get(),
             noaaNdbcClient = get(),
@@ -55,6 +59,7 @@ val sharedModule = module {
             astronomyEngine = get(),
             harmonicTidePredictor = get(),
             conditionEvaluator = get(),
+            conditionAlertEvaluator = get(),
             json = get()
         )
     }

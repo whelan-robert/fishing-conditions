@@ -71,3 +71,15 @@ interface PreferencesDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(prefs: UserPreferencesEntity)
 }
+
+@Dao
+interface AlertDispatchDao {
+    @Query("SELECT alertKey FROM alert_dispatch_log WHERE dispatchedAtEpochMs >= :sinceEpochMs")
+    suspend fun getDispatchedKeysSince(sinceEpochMs: Long): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entries: List<AlertDispatchEntity>)
+
+    @Query("DELETE FROM alert_dispatch_log WHERE dispatchedAtEpochMs < :cutoffEpochMs")
+    suspend fun pruneOlderThan(cutoffEpochMs: Long)
+}

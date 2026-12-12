@@ -14,7 +14,12 @@ struct SpotDetailView: View {
             windUnit: .knots,
             tempUnit: .fahrenheit,
             heightUnit: .feet,
-            pressureUnit: .inhg
+            pressureUnit: .inhg,
+            alertsEnabled: false,
+            alertGoWindows: true,
+            alertNwsAdvisories: true,
+            alertRiverBlowout: true,
+            alertCheckIntervalHours: 6
         ),
         isRefreshing: false,
         isOfflineStale: false,
