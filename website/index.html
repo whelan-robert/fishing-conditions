@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Fishing Conditions — Local-First Wind, Tides &amp; River Forecasts</title>
+  <meta name="description" content="Personal 10-day wind, tide, tidal current, marine swell, river flow, and Go/No-Go fishing forecasts for Puget Sound, Washington, Idaho, and Cabo San Lucas — stored 100% locally on your device.">
+  <link rel="canonical" href="https://fishingconditions.org/">
+  <meta property="og:title" content="Fishing Conditions — Puget Sound, WA, ID &amp; Cabo">
+  <meta property="og:description" content="Local-first KMP fishing conditions app with Go/No-Go verdicts, wind-against-tide warnings, 10-day hourly graphs, USGS hydrographs, and interactive maps.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://fishingconditions.org/">
+  <meta property="og:image" content="https://fishingconditions.org/assets/app-icon-192.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Fishing Conditions — Puget Sound, WA, ID &amp; Cabo">
+  <meta name="twitter:description" content="10-day wind, tide, tidal current, marine swell, river flow, and Go/No-Go fishing forecasts stored locally on your device.">
+  <meta name="twitter:image" content="https://fishingconditions.org/assets/app-icon-192.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
+  <link rel="apple-touch-icon" href="/assets/app-icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">
+        <img src="/assets/app-icon-192.png" alt="" width="40" height="40" class="brand-icon">
+        <span>
+          <strong>Fishing Conditions</strong>
+          <small>Local-First Marine &amp; River Forecast</small>
+        </span>
+      </a>
+      <nav aria-label="Primary navigation" class="site-nav">
+        <a href="#features">Features</a>
+        <a href="#waters">Supported Waters</a>
+        <a href="#platforms">Platforms</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="pill-row">
+            <span class="pill pill-accent">100% Local-First</span>
+            <span class="pill">No Cloud Account</span>
+            <span class="pill">10-Day Forecast</span>
+          </div>
+          <h1>Know Before You Launch: Wind, Tides, Flows &amp; Instant Go/No-Go Calls.</h1>
+          <p class="hero-lead">
+            Built for serious anglers fishing <strong>Puget Sound</strong>, <strong>Washington &amp; Idaho rivers</strong>, and <strong>Cabo San Lucas</strong>. Real-time station data, wind-against-tide chop warnings, and 10-day hourly forecasts stored right on your phone or desktop with Room &amp; SQLite.
+          </p>
+
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#features">Explore Capabilities</a>
+            <a class="btn btn-secondary" href="#waters">Explore 36+ Curated Waters</a>
+          </div>
+
+          <dl class="hero-stats" aria-label="App highlights">
+            <div>
+              <dt>Curated Spots</dt>
+              <dd>36+ Built-In</dd>
+            </div>
+            <div>
+              <dt>Forecast Horizon</dt>
+              <dd>10 Days</dd>
+            </div>
+            <div>
+              <dt>Live Directories</dt>
+              <dd>NOAA &amp; USGS</dd>
+            </div>
+            <div>
+              <dt>Cloud Servers</dt>
+              <dd>Zero</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="hero-visual">
+          <div class="device-frame">
+            <button
+              type="button"
+              class="shot-trigger"
+              data-lightbox-src="/assets/ios-preview.png"
+              data-lightbox-title="iOS Native SwiftUI — Favorites & Live Verdicts"
+              data-lightbox-caption="SwiftUI Favorites list showing live MapKit tile thumbnails, wind, NOAA tide predictions, USGS flow, and Go / No-Go badges."
+              aria-label="Enlarge iOS screenshot"
+            >
+              <img
+                src="/assets/ios-preview.png"
+                alt="Fishing Conditions app running on iPhone showing Favorites list with Seattle Elliott Bay, Admiralty Inlet, Tacoma Narrows Go verdicts and Skykomish River flow"
+                width="540"
+                height="1173"
+                fetchpriority="high"
+                class="hero-screenshot"
+              >
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Core Decision Engine</p>
+          <h2>Everything needed to judge the bite — and the water safety.</h2>
+          <p class="section-sub">
+            Every location is scored against your personal tolerances for wind, wave height, tidal current, exposed shoreline directions, and river flow thresholds.
+          </p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="card reveal">
+            <div class="badge badge-go">GO / CAUTION / NO-GO</div>
+            <h3>Personal Rule Scoring &amp; Chop Warnings</h3>
+            <p>
+              Combines Open-Meteo wind/gust models, exposed wind-arc checks, NWS alerts, and Puget Sound tidal currents to flag dangerous wind-against-ebb or flood rip conditions before you leave the ramp.
+            </p>
+          </article>
+
+          <article class="card reveal">
+            <div class="badge badge-tide">10-DAY HOURLY GRAPHS</div>
+            <h3>Complete Wind, Temp, Rain &amp; Atmosphere</h3>
+            <p>
+              Inspect Y-axis scaled charts for sustained wind vs. gusts, air vs. feels-like temperature, hourly rainfall chance &amp; accumulation, humidity, dew point, visibility, UV index, and 12h pressure trends.
+            </p>
+          </article>
+
+          <article class="card reveal">
+            <div class="badge badge-tide">SALTWATER TIDES &amp; CURRENTS</div>
+            <h3>NOAA CO-OPS &amp; Offline Cabo Harmonics</h3>
+            <p>
+              264-hour NOAA tide curves and tidal current predictions (<code>PUG*</code> stations) in Puget Sound, paired with a built-in harmonic constituent engine for Cabo San Lucas, San José del Cabo, and La Paz.
+            </p>
+          </article>
+
+          <article class="card reveal">
+            <div class="badge badge-river">USGS HYDROLOGY</div>
+            <h3>River CFS, Gauge Height &amp; 48h Hydrograph</h3>
+            <p>
+              Tracks live USGS instantaneous discharge (CFS), gauge height, rising/falling 12-hour trends, water temperature, and a 48-hour hydrograph benchmarked against min/max fishable flow thresholds.
+            </p>
+          </article>
+
+          <article class="card reveal">
+            <div class="badge badge-caution">MAPS &amp; STATION DISCOVERY</div>
+            <h3>Favorites Default &amp; Live Station Directories</h3>
+            <p>
+              Star your go-to waters on the default Favorites view, preview every location on Slippy-tile thumbnails, expand to multi-spot interactive maps, and discover/import live NOAA &amp; USGS stations with auto-paired tides.
+            </p>
+          </article>
+
+          <article class="card reveal">
+            <div class="badge badge-go">SOLUNAR &amp; WINDOWS</div>
+            <h3>Daylight Windows, Moon &amp; Solunar Feeds</h3>
+            <p>
+              Ranks the best upcoming daylight fishing windows across 10 days alongside first/last light, sunrise/sunset, moon illumination percentage, and major/minor solunar feeding periods.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="waters" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">36+ Curated Waters Ready Out of the Box</p>
+          <h2>Tailored for Puget Sound Salt, Pacific Northwest Rivers &amp; Baja.</h2>
+        </div>
+
+        <div class="tabs-shell">
+          <div class="tablist" role="tablist" aria-label="Fishing regions">
+            <button
+              type="button"
+              role="tab"
+              id="tab-puget"
+              aria-selected="true"
+              aria-controls="panel-puget"
+              class="tab-btn"
+            >
+              Puget Sound &amp; Salish Sea (19)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-freshwater"
+              aria-selected="false"
+              aria-controls="panel-freshwater"
+              tabindex="-1"
+              class="tab-btn"
+            >
+              WA &amp; Idaho Freshwater (14)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-cabo"
+              aria-selected="false"
+              aria-controls="panel-cabo"
+              tabindex="-1"
+              class="tab-btn"
+            >
+              Cabo San Lucas &amp; Baja Sur (3)
+            </button>
+          </div>
+
+          <div id="panel-puget" role="tabpanel" aria-labelledby="tab-puget" class="tab-panel">
+            <div class="panel-grid">
+              <div>
+                <h3>Puget Sound &amp; Salish Sea Inshore Saltwater</h3>
+                <p>
+                  Detailed station pairings spanning Elliott Bay, Shilshole, Possession Bar, Point No Point, Admiralty Inlet, Point Defiance / Tacoma Narrows, Deception Pass, San Juan Channel, Neah Bay, Westport, Hood Canal, and South Sound.
+                </p>
+                <ul class="check-list">
+                  <li>NOAA CO-OPS tides (<code>9447130</code> Seattle, <code>9446484</code> Tacoma, <code>9444900</code> Port Townsend, etc.)</li>
+                  <li>Real-time tidal current predictions &amp; flood/ebb slack timing</li>
+                  <li>Automatic wind-against-current steep-chop safety alerts</li>
+                </ul>
+              </div>
+              <div class="sample-card">
+                <h4>Featured Launch Spots</h4>
+                <ul>
+                  <li><strong>Seattle / Elliott Bay</strong> — Inshore salmon &amp; crabbing</li>
+                  <li><strong>Admiralty Inlet / Point Wilson</strong> — Tidal rip monitoring</li>
+                  <li><strong>Tacoma Narrows / Point Defiance</strong> — Strong current staging</li>
+                  <li><strong>Deception Pass</strong> — High-velocity narrow pass alerts</li>
+                  <li><strong>Possession Bar</strong> — Exposed wind arc scoring</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div id="panel-freshwater" role="tabpanel" aria-labelledby="tab-freshwater" class="tab-panel" hidden>
+            <div class="panel-grid">
+              <div>
+                <h3>Washington (8) &amp; Idaho (6) Rivers &amp; Lakes</h3>
+                <p>
+                  Monitor snowmelt blowouts, dam releases, cold-front barometric shifts, and wading flows across steelhead, salmon, and trout fisheries — plus Lake Washington &amp; Lake Coeur d'Alene.
+                </p>
+                <ul class="check-list">
+                  <li>Live USGS gauges (Skykomish, Snoqualmie, Skagit, Cowlitz, Hoh, Yakima, Snake, Boise, Clearwater, Henrys Fork, Silver Creek, Salmon River)</li>
+                  <li>Configurable minimum/maximum CFS target windows</li>
+                  <li>48-hour river hydrograph chart with rising/falling trend</li>
+                </ul>
+              </div>
+              <div class="sample-card">
+                <h4>Featured River &amp; Lake Spots</h4>
+                <ul>
+                  <li><strong>Skykomish River — Gold Bar</strong> — 48h blowout hydrograph</li>
+                  <li><strong>Skagit River — Concrete</strong> — Gauge height &amp; trend</li>
+                  <li><strong>Boise River — Glenwood</strong> — Tailwater urban trout flows</li>
+                  <li><strong>Clearwater River — Spalding</strong> — Steelhead CFS thresholds</li>
+                  <li><strong>Lake Washington / Lake CDA</strong> — Wind &amp; pressure trends</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div id="panel-cabo" role="tabpanel" aria-labelledby="tab-cabo" class="tab-panel" hidden>
+            <div class="panel-grid">
+              <div>
+                <h3>Cabo San Lucas, San José del Cabo &amp; Baja Sur</h3>
+                <p>
+                  Built-in offshore marine forecasts paired with an offline harmonic tide constituent predictor so coastal Baja tides remain accurate even when offshore connectivity drops.
+                </p>
+                <ul class="check-list">
+                  <li>Open-Meteo Marine wave height, swell period/direction &amp; SST (up to 8 days)</li>
+                  <li>Offline harmonic tide predictor for <code>cabo_san_lucas</code>, <code>san_jose_del_cabo</code>, and <code>la_paz</code></li>
+                  <li>10-day hourly wind &amp; weather charts tuned to <code>America/Mazatlan</code></li>
+                </ul>
+              </div>
+              <div class="sample-card">
+                <h4>Featured Baja Locations</h4>
+                <ul>
+                  <li><strong>Cabo San Lucas (Offshore / Arch)</strong> — Pacific-Sea of Cortez convergence</li>
+                  <li><strong>San José del Cabo (Gordo Banks)</strong> — Swell period &amp; wind windowing</li>
+                  <li><strong>La Paz / Espiritu Santo</strong> — Protected channel winds &amp; tides</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="platforms" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Kotlin Multiplatform Architecture</p>
+          <h2>Native Experience on Every Screen You Own.</h2>
+          <p class="section-sub">
+            One shared Kotlin Multiplatform core (engines, Room database, API clients, ViewModels) powers tailored adaptive UIs across desktop and mobile. Click any screenshot to inspect it full-size.
+          </p>
+        </div>
+
+        <article class="card platform-featured reveal">
+          <div class="platform-featured-grid">
+            <div class="platform-featured-copy">
+              <div class="badge badge-tide">MACOS &amp; WINDOWS DESKTOP</div>
+              <h3>Material 3 Adaptive Dual-Pane &amp; Desktop Installers</h3>
+              <p>
+                Compose Multiplatform desktop app with an adaptive Navigation Rail, side-by-side List-Detail forecast panes, two-column Y-axis scaled wind/temp/rain charts, interactive Slippy-tile canvas map, and installable <code>.dmg</code> / <code>.msi</code> packages.
+              </p>
+              <ul class="check-list">
+                <li>Persistent Navigation Rail switching between Spots, Map, Discover, and Settings</li>
+                <li>Side-by-side spot list and 10-day forecast panes that collapse cleanly when resized</li>
+                <li>Local-first desktop SQLite cache shared across restarts</li>
+              </ul>
+            </div>
+
+            <div class="desktop-frame">
+              <div class="desktop-titlebar" aria-hidden="true">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-amber"></span>
+                <span class="dot dot-green"></span>
+                <span class="desktop-title">Fishing Conditions — macOS &amp; Windows</span>
+              </div>
+              <button
+                type="button"
+                class="shot-trigger"
+                data-lightbox-src="/assets/desktop-preview.jpg"
+                data-lightbox-title="macOS &amp; Windows Desktop — Material 3 Adaptive Dual-Pane"
+                data-lightbox-caption="Compose Multiplatform desktop window with Navigation Rail, spot list on the left, and full two-column 10-day forecast for Tahlequah / Vashon Island on the right."
+                aria-label="Enlarge Desktop screenshot"
+              >
+                <img
+                  src="/assets/desktop-preview.jpg"
+                  alt="Fishing Conditions desktop app on macOS showing Navigation Rail, Favorites list on the left, and two-column 10-day forecast with Wind, Tides, Solunar, and Temperature graphs on the right"
+                  width="1024"
+                  height="646"
+                  loading="lazy"
+                  class="platform-shot"
+                >
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <div class="platform-mobile-grid">
+          <article class="card platform-mobile-card reveal">
+            <div class="platform-mobile-copy">
+              <div class="badge badge-river">ANDROID • MATERIAL 3 ADAPTIVE</div>
+              <h3>Jetpack Compose &amp; OSMDroid Maps</h3>
+              <p>
+                Tuned for Pixel phones and tablets with Material 3 Adaptive navigation bar / rail, Starred Favorites (including Puget Sound &amp; Cabo San Lucas), air/water temps, and adaptive Material You icons.
+              </p>
+            </div>
+            <div class="mobile-shot-frame">
+              <button
+                type="button"
+                class="shot-trigger"
+                data-lightbox-src="/assets/android-preview.jpg"
+                data-lightbox-title="Android — Material 3 Adaptive Mobile View"
+                data-lightbox-caption="Pixel phone view showing Bottom Navigation Bar (Spots, Map, Discover, Settings), Favorites filter chips, Tacoma Narrows and Cabo San Lucas spot cards with water temperatures."
+                aria-label="Enlarge Android screenshot"
+              >
+                <img
+                  src="/assets/android-preview.jpg"
+                  alt="Fishing Conditions Android app showing Tacoma Narrows and Cabo San Lucas cards with water temps, Favorites chip, and Material 3 bottom navigation bar"
+                  width="459"
+                  height="1024"
+                  loading="lazy"
+                  class="platform-shot"
+                >
+              </button>
+            </div>
+          </article>
+
+          <article class="card platform-mobile-card reveal">
+            <div class="platform-mobile-copy">
+              <div class="badge badge-go">IOS • NATIVE SWIFTUI</div>
+              <h3>SwiftUI, Apple MapKit &amp; Swift Charts</h3>
+              <p>
+                100% native SwiftUI interface paired with interactive MapKit tiles and Apple Charts, bound directly to shared Kotlin Multiplatform ViewModels via Touchlab SKIE.
+              </p>
+            </div>
+            <div class="mobile-shot-frame">
+              <button
+                type="button"
+                class="shot-trigger"
+                data-lightbox-src="/assets/ios-preview.png"
+                data-lightbox-title="iOS Native SwiftUI — Favorites &amp; Station Cards"
+                data-lightbox-caption="iPhone SwiftUI view displaying Elliott Bay, Admiralty Inlet, Tacoma Narrows, and Skykomish River with MapKit thumbnails and real-time verdicts."
+                aria-label="Enlarge iOS screenshot"
+              >
+                <img
+                  src="/assets/ios-preview.png"
+                  alt="Fishing Conditions iOS SwiftUI app showing Favorites list with Seattle Elliott Bay, Admiralty Inlet, Tacoma Narrows, and Skykomish River"
+                  width="540"
+                  height="1173"
+                  loading="lazy"
+                  class="platform-shot"
+                >
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy" class="section section-alt">
+      <div class="container privacy-banner">
+        <div>
+          <p class="eyebrow">Zero Backend Architecture</p>
+          <h2>Your Spots, Rules &amp; Caches Never Leave Your Device.</h2>
+          <p>
+            Fishing Conditions stores all favorite spots, custom thresholds, unit preferences, and cached 10-day weather, tide, and river snapshots locally in an encrypted-at-rest device filesystem SQLite database via Room KMP. There are no user accounts, no telemetry SDKs, and no proprietary cloud APIs.
+          </p>
+        </div>
+        <ul class="source-badges" aria-label="Direct public data sources">
+          <li>Open-Meteo Weather &amp; Marine</li>
+          <li>NOAA CO-OPS Tides &amp; Currents</li>
+          <li>USGS Instantaneous Water Services</li>
+          <li>National Weather Service Alerts</li>
+          <li>OpenStreetMap / Apple MapKit</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="container faq-container">
+        <div class="section-head">
+          <p class="eyebrow">Questions</p>
+          <h2>Quick Answers</h2>
+        </div>
+
+        <div class="faq-list">
+          <details open>
+            <summary>Does the app require any subscription, backend service, or login?</summary>
+            <p>
+              No. Everything runs locally on your phone or computer and connects directly to public scientific &amp; meteorological endpoints (Open-Meteo, NOAA CO-OPS, USGS Water Services, NWS), with offline harmonic tide calculations for Baja California Sur.
+            </p>
+          </details>
+          <details>
+            <summary>Can I add my own secret honey-holes or nearby gauges?</summary>
+            <p>
+              Yes. You can add any custom latitude/longitude spot manually with your own wind/wave/CFS rules, or open Station Discovery to search live NOAA tide/current and USGS river directories and import stations with automatic nearest-tide pairing.
+            </p>
+          </details>
+          <details>
+            <summary>Why is a 10-day forecast helpful when marine swell stops at 8 days?</summary>
+            <p>
+              You get a full 10 local days of hourly wind, gusts, temperature, rain, barometric pressure, sunrise/sunset, solunar feeds, and tidal highs/lows to plan weekend trips, while marine swell and SST display clearly through day 8 (Open-Meteo Marine's maximum horizon).
+            </p>
+          </details>
+          <details>
+            <summary>Does Fishing Conditions work when cell signal drops on the water?</summary>
+            <p>
+              Yes. Cached 10-day forecasts, USGS river hydrographs, NOAA tide/current snapshots, and custom spot rules stay stored locally on your device in SQLite, while Cabo San Lucas, San José del Cabo, and La Paz tides are computed completely offline via built-in harmonic constituents.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Fishing Conditions</strong>
+        <p class="footer-meta">fishingconditions.org • Puget Sound • Washington • Idaho • Cabo San Lucas</p>
+      </div>
+      <p class="footer-meta">
+        Public data provided directly from Open-Meteo, NOAA CO-OPS, USGS Water Services, NWS, and OpenStreetMap contributors.
+      </p>
+    </div>
+  </footer>
+
+  <dialog id="screenshot-lightbox" class="lightbox-dialog" closedby="any" aria-labelledby="lightbox-title">
+    <div class="lightbox-surface">
+      <div class="lightbox-header">
+        <h3 id="lightbox-title" class="lightbox-heading">Screenshot Preview</h3>
+        <form method="dialog">
+          <button type="submit" class="lightbox-close" aria-label="Close screenshot preview">Close</button>
+        </form>
+      </div>
+      <img id="lightbox-image" src="/assets/desktop-preview.jpg" alt="" class="lightbox-img">
+      <p id="lightbox-caption" class="lightbox-caption"></p>
+    </div>
+  </dialog>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

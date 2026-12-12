@@ -1,0 +1,464 @@
+package org.fishingconditions.data.repository
+
+import org.fishingconditions.data.local.CachedConditionEntity
+import org.fishingconditions.data.local.ConditionCacheDao
+import org.fishingconditions.data.local.PreferencesDao
+import org.fishingconditions.data.local.SeedSpots
+import org.fishingconditions.data.local.SpotDao
+import org.fishingconditions.data.local.toDomain
+import org.fishingconditions.data.local.toEntity
+import org.fishingconditions.data.remote.NoaaCoopsClient
+import org.fishingconditions.data.remote.NwsAlertsClient
+import org.fishingconditions.data.remote.OpenMeteoClient
+import org.fishingconditions.data.remote.UsgsWaterClient
+import org.fishingconditions.domain.engine.AstronomyEngine
+import org.fishingconditions.domain.engine.ConditionEvaluator
+import org.fishingconditions.domain.engine.HarmonicTidePredictor
+import org.fishingconditions.domain.model.DiscoveredStation
+import org.fishingconditions.domain.model.DiscoverySource
+import org.fishingconditions.domain.model.FishingSpot
+import org.fishingconditions.domain.model.SpotConditionsSnapshot
+import org.fishingconditions.domain.model.SpotRules
+import org.fishingconditions.domain.model.SpotWithConditions
+import org.fishingconditions.domain.model.UserPreferences
+import org.fishingconditions.domain.model.WaterType
+import org.fishingconditions.domain.model.haversineKm
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.datetime.Clock
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+class FishingRepository(
+    private val spotDao: SpotDao,
+    private val cacheDao: ConditionCacheDao,
+    private val preferencesDao: PreferencesDao,
+    private val openMeteoClient: OpenMeteoClient,
+    private val noaaCoopsClient: NoaaCoopsClient,
+    private val usgsWaterClient: UsgsWaterClient,
+    private val nwsAlertsClient: NwsAlertsClient,
+    private val astronomyEngine: AstronomyEngine,
+    private val harmonicTidePredictor: HarmonicTidePredictor,
+    private val conditionEvaluator: ConditionEvaluator,
+    private val json: Json,
+    private val clock: Clock = Clock.System
+) {
+    private val discoveryCache = mutableMapOf<DiscoverySource, List<DiscoveredStation>>()
+
+    suspend fun ensureSeeded() {
+        spotDao.insertMissing(SeedSpots.defaults.map { it.toEntity(json) })
+        if (spotDao.favoriteCount() == 0) {
+            SeedSpots.defaults.filter { it.isFavorite }.forEach { starter ->
+                spotDao.setFavorite(starter.id, true)
+            }
+        }
+        if (preferencesDao.get() == null) {
+            preferencesDao.upsert(UserPreferences().toEntity())
+        }
+    }
+
+    fun observeSpotsWithCache(): Flow<List<SpotWithConditions>> =
+        combine(spotDao.observeAll(), cacheDao.observeAll()) { spotEntities, cacheEntities ->
+            val cacheMap = cacheEntities.associateBy { it.spotId }
+            spotEntities.map { entity ->
+                val spot = entity.toDomain(json)
+                val snapshot = cacheMap[spot.id]?.let { decodeSnapshot(it.payloadJson) }
+                SpotWithConditions(spot = spot, snapshot = snapshot)
+            }
+        }
+
+    fun observeSpotDetail(spotId: String): Flow<SpotWithConditions?> =
+        combine(spotDao.observeById(spotId), cacheDao.observeBySpotId(spotId)) { spotEntity, cacheEntity ->
+            spotEntity?.let {
+                val spot = it.toDomain(json)
+                val snapshot = cacheEntity?.let { c -> decodeSnapshot(c.payloadJson) }
+                SpotWithConditions(spot = spot, snapshot = snapshot)
+            }
+        }
+
+    suspend fun getSpot(spotId: String): FishingSpot? =
+        spotDao.getById(spotId)?.toDomain(json)
+
+    suspend fun saveSpot(spot: FishingSpot) {
+        spotDao.upsert(spot.toEntity(json))
+    }
+
+    suspend fun setFavorite(spotId: String, isFavorite: Boolean) {
+        spotDao.setFavorite(spotId, isFavorite)
+    }
+
+    suspend fun deleteSpot(spotId: String) {
+        spotDao.deleteById(spotId)
+    }
+
+    suspend fun discoverStations(
+        source: DiscoverySource,
+        forceRefresh: Boolean = false
+    ): Result<List<DiscoveredStation>> = runCatching {
+        if (!forceRefresh) {
+            discoveryCache[source]?.let { return@runCatching it }
+        }
+
+        val stations: List<DiscoveredStation> = when (source) {
+            DiscoverySource.NOAA_TIDES_WA -> coroutineScope {
+                val tidesDeferred = async { noaaCoopsClient.fetchTideStationsInRegion() }
+                val currentsDeferred = async { runCatching { noaaCoopsClient.fetchCurrentStationsInRegion() }.getOrElse { emptyList() } }
+                val tides = tidesDeferred.await()
+                val currents = currentsDeferred.await()
+                tides.map { t ->
+                    val nearestCurrent = currents
+                        .map { c -> c to haversineKm(t.latitude, t.longitude, c.latitude, c.longitude) }
+                        .filter { it.second <= 25.0 }
+                        .minByOrNull { it.second }
+                        ?.first
+                    val region = if (t.longitude > -124.2 && t.latitude > 46.9) "Puget Sound" else "Washington"
+                    val isOffshore = t.longitude <= -124.3
+                    DiscoveredStation(
+                        stationId = t.id,
+                        name = t.name,
+                        source = source,
+                        region = region,
+                        waterType = if (isOffshore) WaterType.SALTWATER_OFFSHORE else WaterType.SALTWATER_INSHORE,
+                        latitude = t.latitude,
+                        longitude = t.longitude,
+                        timeZoneId = "America/Los_Angeles",
+                        pairedTideStationId = t.id,
+                        pairedCurrentStationId = nearestCurrent?.id,
+                        subtitle = buildString {
+                            append("NOAA Tide ")
+                            append(t.id)
+                            if (nearestCurrent != null) {
+                                append(" • Paired current ")
+                                append(nearestCurrent.id)
+                            }
+                        }
+                    )
+                }
+            }
+
+            DiscoverySource.NOAA_CURRENTS_WA -> coroutineScope {
+                val currentsDeferred = async { noaaCoopsClient.fetchCurrentStationsInRegion() }
+                val tidesDeferred = async { runCatching { noaaCoopsClient.fetchTideStationsInRegion() }.getOrElse { emptyList() } }
+                val currents = currentsDeferred.await()
+                val tides = tidesDeferred.await()
+                currents.map { c ->
+                    val nearestTide = tides
+                        .map { t -> t to haversineKm(c.latitude, c.longitude, t.latitude, t.longitude) }
+                        .filter { it.second <= 40.0 }
+                        .minByOrNull { it.second }
+                        ?.first
+                    val region = if (c.longitude > -124.2 && c.latitude > 46.9) "Puget Sound" else "Washington"
+                    DiscoveredStation(
+                        stationId = c.id,
+                        name = c.name,
+                        source = source,
+                        region = region,
+                        waterType = WaterType.SALTWATER_INSHORE,
+                        latitude = c.latitude,
+                        longitude = c.longitude,
+                        timeZoneId = "America/Los_Angeles",
+                        pairedTideStationId = nearestTide?.id,
+                        pairedCurrentStationId = c.id,
+                        subtitle = buildString {
+                            append("NOAA Current ")
+                            append(c.id)
+                            if (nearestTide != null) {
+                                append(" • Paired tide ")
+                                append(nearestTide.id)
+                            }
+                        }
+                    )
+                }
+            }
+
+            DiscoverySource.USGS_RIVERS_WA -> {
+                usgsWaterClient.fetchActiveRiverSites("WA").map { s ->
+                    DiscoveredStation(
+                        stationId = s.siteId,
+                        name = s.name,
+                        source = source,
+                        region = "Washington",
+                        waterType = WaterType.RIVER,
+                        latitude = s.latitude,
+                        longitude = s.longitude,
+                        timeZoneId = "America/Los_Angeles",
+                        usgsSiteId = s.siteId,
+                        subtitle = "USGS Gauge ${s.siteId}"
+                    )
+                }
+            }
+
+            DiscoverySource.USGS_RIVERS_ID -> {
+                usgsWaterClient.fetchActiveRiverSites("ID").map { s ->
+                    val tz = if (s.longitude < -116.0 && s.latitude > 45.4) "America/Los_Angeles" else "America/Boise"
+                    DiscoveredStation(
+                        stationId = s.siteId,
+                        name = s.name,
+                        source = source,
+                        region = "Idaho",
+                        waterType = WaterType.RIVER,
+                        latitude = s.latitude,
+                        longitude = s.longitude,
+                        timeZoneId = tz,
+                        usgsSiteId = s.siteId,
+                        subtitle = "USGS Gauge ${s.siteId}"
+                    )
+                }
+            }
+        }
+
+        discoveryCache[source] = stations
+        stations
+    }
+
+    suspend fun importDiscoveredStation(
+        station: DiscoveredStation,
+        addToFavorites: Boolean = true
+    ): FishingSpot {
+        val idPrefix = when (station.source) {
+            DiscoverySource.NOAA_TIDES_WA -> "noaa-tide"
+            DiscoverySource.NOAA_CURRENTS_WA -> "noaa-curr"
+            DiscoverySource.USGS_RIVERS_WA, DiscoverySource.USGS_RIVERS_ID -> "usgs"
+        }
+        val spotId = "$idPrefix-${station.stationId}"
+        val rules = when (station.waterType) {
+            WaterType.SALTWATER_INSHORE -> SpotRules(
+                maxWindKnots = 14.0,
+                maxWaveFeet = 3.5,
+                maxCurrentKnots = 3.0,
+                warnWindAgainstTide = true
+            )
+            WaterType.SALTWATER_OFFSHORE -> SpotRules(
+                maxWindKnots = 15.0,
+                maxWaveFeet = 6.0,
+                warnWindAgainstTide = false
+            )
+            WaterType.RIVER -> SpotRules(
+                maxWindKnots = 18.0,
+                warnWindAgainstTide = false
+            )
+            WaterType.LAKE -> SpotRules(
+                maxWindKnots = 14.0,
+                warnWindAgainstTide = false
+            )
+        }
+        val spot = FishingSpot(
+            id = spotId,
+            name = station.name,
+            region = station.region,
+            waterType = station.waterType,
+            latitude = station.latitude,
+            longitude = station.longitude,
+            timeZoneId = station.timeZoneId,
+            noaaTideStationId = station.pairedTideStationId,
+            noaaCurrentStationId = station.pairedCurrentStationId,
+            usgsSiteId = station.usgsSiteId,
+            rules = rules,
+            notes = station.subtitle,
+            sortOrder = 200,
+            isFavorite = addToFavorites
+        )
+        saveSpot(spot)
+        refreshSpot(spot.id, force = true)
+        return spot
+    }
+
+    fun observePreferences(): Flow<UserPreferences> =
+        preferencesDao.observe().map { it?.toDomain() ?: UserPreferences() }
+
+    suspend fun updatePreferences(preferences: UserPreferences) {
+        preferencesDao.upsert(preferences.toEntity())
+    }
+
+    suspend fun refreshAll(force: Boolean = false): List<Result<SpotConditionsSnapshot>> {
+        ensureSeeded()
+        val ids = spotDao.getAll().map { it.id }
+        return refreshSpots(ids, force = force)
+    }
+
+    suspend fun refreshSpots(
+        spotIds: List<String>,
+        force: Boolean = false
+    ): List<Result<SpotConditionsSnapshot>> = coroutineScope {
+        if (spotIds.isEmpty()) return@coroutineScope emptyList()
+        val semaphore = Semaphore(permits = 4)
+        spotIds.map { id ->
+            async {
+                semaphore.withPermit {
+                    refreshSpot(id, force = force)
+                }
+            }
+        }.awaitAll()
+    }
+
+    suspend fun refreshSpot(spotId: String, force: Boolean = false): Result<SpotConditionsSnapshot> = coroutineScope {
+        val spot = spotDao.getById(spotId)?.toDomain(json)
+            ?: return@coroutineScope Result.failure(IllegalArgumentException("Spot $spotId not found"))
+
+        val nowMs = clock.now().toEpochMilliseconds()
+        val existingCache = cacheDao.getBySpotId(spotId)?.let { decodeSnapshot(it.payloadJson) }
+
+        if (!force &&
+            existingCache != null &&
+            existingCache.astronomy.size >= FORECAST_DAYS &&
+            existingCache.weatherSchemaVersion >= CURRENT_WEATHER_SCHEMA_VERSION &&
+            (nowMs - existingCache.fetchedAtEpochMs) < CACHE_TTL_MS
+        ) {
+            return@coroutineScope Result.success(existingCache)
+        }
+
+        val weatherDeferred = async { runCatching { openMeteoClient.fetchWeather(spot.latitude, spot.longitude) } }
+        val marineDeferred = async {
+            if (spot.isSaltwater) {
+                runCatching { openMeteoClient.fetchMarine(spot.latitude, spot.longitude) }.getOrElse { emptyList() }
+            } else {
+                emptyList()
+            }
+        }
+        val tidesDeferred = async {
+            when {
+                !spot.noaaTideStationId.isNullOrBlank() ->
+                    runCatching { noaaCoopsClient.fetchTides(spot.noaaTideStationId, nowMs) }.getOrNull()
+                        ?: spot.harmonicStationKey?.let { harmonicTidePredictor.predict(it, nowMs, days = FORECAST_DAYS + 1) }
+                !spot.harmonicStationKey.isNullOrBlank() ->
+                    harmonicTidePredictor.predict(spot.harmonicStationKey, nowMs, days = FORECAST_DAYS + 1)
+                else -> null
+            }
+        }
+        val currentsDeferred = async {
+            if (!spot.noaaCurrentStationId.isNullOrBlank()) {
+                runCatching { noaaCoopsClient.fetchCurrents(spot.noaaCurrentStationId, nowMs) }.getOrNull()
+            } else {
+                null
+            }
+        }
+        val waterTempDeferred = async {
+            if (!spot.noaaTideStationId.isNullOrBlank()) {
+                noaaCoopsClient.fetchLatestWaterTemp(spot.noaaTideStationId)
+            } else {
+                null
+            }
+        }
+        val riverDeferred = async {
+            if (spot.waterType == WaterType.RIVER && !spot.usgsSiteId.isNullOrBlank()) {
+                runCatching { usgsWaterClient.fetchRiverData(spot.usgsSiteId) }.getOrNull()
+            } else {
+                null
+            }
+        }
+        val alertsDeferred = async { nwsAlertsClient.fetchAlerts(spot.latitude, spot.longitude) }
+
+        val weatherResult = weatherDeferred.await()
+        val marine = marineDeferred.await()
+        val tides = tidesDeferred.await() ?: existingCache?.tides
+        val currents = currentsDeferred.await() ?: existingCache?.currents
+        val noaaWaterTemp = waterTempDeferred.await()
+        val river = riverDeferred.await() ?: existingCache?.river
+        val alerts = alertsDeferred.await()
+
+        val weather = weatherResult.getOrElse { err ->
+            if (existingCache != null) {
+                return@coroutineScope Result.success(existingCache)
+            }
+            val offlineAstro = astronomyEngine.computeDays(
+                latitude = spot.latitude,
+                longitude = spot.longitude,
+                timeZoneId = spot.timeZoneId,
+                startEpochMs = nowMs,
+                days = FORECAST_DAYS
+            )
+            if (tides != null) {
+                val offlineAssessment = conditionEvaluator.evaluate(
+                    spot = spot,
+                    nowEpochMs = nowMs,
+                    weather = emptyList(),
+                    marine = emptyList(),
+                    tides = tides,
+                    currents = currents,
+                    river = river,
+                    alerts = emptyList(),
+                    astronomy = offlineAstro
+                )
+                val offlineSnapshot = SpotConditionsSnapshot(
+                    spotId = spot.id,
+                    fetchedAtEpochMs = nowMs,
+                    weather = emptyList(),
+                    marine = emptyList(),
+                    tides = tides,
+                    currents = currents,
+                    river = river,
+                    alerts = emptyList(),
+                    waterTempF = null,
+                    astronomy = offlineAstro,
+                    assessment = offlineAssessment
+                )
+                return@coroutineScope Result.success(offlineSnapshot)
+            }
+            return@coroutineScope Result.failure(err)
+        }
+
+        val resolvedWaterTempF = noaaWaterTemp
+            ?: river?.latest?.waterTempF
+            ?: marine.firstOrNull { it.seaSurfaceTempF != null }?.seaSurfaceTempF
+
+        val astronomy = astronomyEngine.computeDays(
+            latitude = spot.latitude,
+            longitude = spot.longitude,
+            timeZoneId = spot.timeZoneId,
+            startEpochMs = nowMs,
+            days = FORECAST_DAYS
+        )
+
+        val assessment = conditionEvaluator.evaluate(
+            spot = spot,
+            nowEpochMs = nowMs,
+            weather = weather,
+            marine = marine,
+            tides = tides,
+            currents = currents,
+            river = river,
+            alerts = alerts,
+            astronomy = astronomy
+        )
+
+        val snapshot = SpotConditionsSnapshot(
+            spotId = spot.id,
+            fetchedAtEpochMs = nowMs,
+            weather = weather,
+            marine = marine,
+            tides = tides,
+            currents = currents,
+            river = river,
+            alerts = alerts,
+            waterTempF = resolvedWaterTempF,
+            astronomy = astronomy,
+            assessment = assessment,
+            weatherSchemaVersion = CURRENT_WEATHER_SCHEMA_VERSION
+        )
+
+        cacheDao.upsert(
+            CachedConditionEntity(
+                spotId = spot.id,
+                fetchedAtEpochMs = nowMs,
+                payloadJson = json.encodeToString(snapshot)
+            )
+        )
+
+        Result.success(snapshot)
+    }
+
+    private fun decodeSnapshot(raw: String): SpotConditionsSnapshot? =
+        runCatching { json.decodeFromString<SpotConditionsSnapshot>(raw) }.getOrNull()
+
+    companion object {
+        private const val CACHE_TTL_MS = 30 * 60_000L
+        private const val FORECAST_DAYS = 10
+        private const val CURRENT_WEATHER_SCHEMA_VERSION = 2
+    }
+}

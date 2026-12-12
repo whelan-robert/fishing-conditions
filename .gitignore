@@ -1,0 +1,24 @@
+# Gradle / Kotlin / Android
+.gradle/
+.kotlin/
+build/
+*/build/
+local.properties
+*.keystore
+*.jks
+*.hprof
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+
+# Xcode generated & build outputs
+iosApp/build/
+iosApp/FishingConditions.xcodeproj/
+*.xcuserdata
+DerivedData/
+
+# Firebase CLI local state & project binding
+.firebase/
+.firebaserc

@@ -1,0 +1,464 @@
+import SwiftUI
+import Charts
+import Shared
+
+struct SpotDetailView: View {
+    let spotId: String
+
+    @StateObject private var holder: ViewModelStoreHolder<SpotDetailViewModel>
+    @State private var uiState = SpotDetailUiState(
+        spot: nil,
+        snapshot: nil,
+        selectedDayIndex: 0,
+        preferences: UserPreferences(
+            windUnit: .knots,
+            tempUnit: .fahrenheit,
+            heightUnit: .feet,
+            pressureUnit: .inhg
+        ),
+        isRefreshing: false,
+        isOfflineStale: false,
+        errorBanner: nil
+    )
+    @State private var showEdit = false
+    @State private var showMap = false
+
+    init(spotId: String) {
+        self.spotId = spotId
+        _holder = StateObject(wrappedValue: ViewModelStoreHolder {
+            SharedViewModels.shared.spotDetailHolder(spotId: spotId)
+        })
+    }
+
+    var body: some View {
+        ScrollView {
+            if let spot = uiState.spot, let snapshot = uiState.snapshot {
+                let prefs = uiState.preferences
+                let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                let (dayStartMs, dayEndMs) = dayBoundsEpochMs(
+                    dayIndex: Int(uiState.selectedDayIndex),
+                    timeZoneId: spot.timeZoneId
+                )
+                let dayWeather = snapshot.weather.filter { $0.epochMs >= dayStartMs && $0.epochMs < dayEndMs }
+                let dayTidePoints = snapshot.tides?.hourlyPoints.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
+                let dayTideExtremes = snapshot.tides?.extremes.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
+                let dayCurrents = snapshot.currents?.events.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
+                let selectedAstro = snapshot.astronomy.indices.contains(Int(uiState.selectedDayIndex))
+                    ? snapshot.astronomy[Int(uiState.selectedDayIndex)]
+                    : snapshot.astronomy.first
+
+                VStack(alignment: .leading, spacing: 16) {
+                    // Assessment Hero
+                    GroupBox {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Current Outlook")
+                                    .font(.headline)
+                                Spacer()
+                                Text("\(snapshot.assessment.score)/100")
+                                    .font(.headline)
+                                RatingPill(rating: snapshot.assessment.rating)
+                            }
+                            ForEach(snapshot.assessment.reasons, id: \.self) { reason in
+                                Text("• \(reason)")
+                                    .font(.subheadline)
+                            }
+                            if let wat = snapshot.assessment.windAgainstTideWarning {
+                                Label(wat.message, systemImage: "exclamationmark.triangle.fill")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(.red)
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(Color.red.opacity(0.12))
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                            }
+                        }
+                    }
+
+                    // Clickable Map Tile Preview
+                    Button {
+                        showMap = true
+                    } label: {
+                        ZStack(alignment: .bottomLeading) {
+                            SpotMapTilePreview(
+                                latitude: spot.latitude,
+                                longitude: spot.longitude,
+                                rating: snapshot.assessment.rating
+                            )
+                            .frame(height: 150)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                            Label("Tap for full map & all spots", systemImage: "map.fill")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Capsule())
+                                .padding(10)
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    // 10-Day Selector Strip
+                    let dayCount = max(snapshot.astronomy.count, 10)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(0..<dayCount, id: \.self) { idx in
+                                let isSelected = Int(uiState.selectedDayIndex) == idx
+                                Button {
+                                    holder.viewModel.selectDay(index: Int32(idx))
+                                } label: {
+                                    Text(dayChipLabel(dayIndex: idx, timeZoneId: spot.timeZoneId))
+                                        .font(.subheadline.weight(.medium))
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background(isSelected ? Color.teal : Color(.secondarySystemBackground))
+                                        .foregroundStyle(isSelected ? .white : .primary)
+                                        .clipShape(Capsule())
+                                }
+                            }
+                        }
+                    }
+
+                    // Wind & Hourly Strip
+                    GroupBox("Wind & Weather") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            if dayWeather.count >= 2 {
+                                Chart {
+                                    ForEach(dayWeather, id: \.epochMs) { h in
+                                        let dt = Date(timeIntervalSince1970: Double(h.epochMs) / 1000.0)
+                                        let windVal = UnitFormatter.shared.convertWind(knots: h.windKnots, unit: prefs.windUnit)
+                                        let gustVal = UnitFormatter.shared.convertWind(knots: h.windGustKnots, unit: prefs.windUnit)
+                                        AreaMark(
+                                            x: .value("Time", dt),
+                                            y: .value("Wind", windVal)
+                                        )
+                                        .foregroundStyle(Color.teal.opacity(0.18))
+                                        LineMark(
+                                            x: .value("Time", dt),
+                                            y: .value("Wind", windVal),
+                                            series: .value("Series", "Wind")
+                                        )
+                                        .foregroundStyle(.teal)
+                                        LineMark(
+                                            x: .value("Time", dt),
+                                            y: .value("Gusts", gustVal),
+                                            series: .value("Series", "Gusts")
+                                        )
+                                        .foregroundStyle(.orange)
+                                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                                    }
+                                }
+                                .frame(height: 120)
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(dayWeather, id: \.epochMs) { h in
+                                        VStack(spacing: 4) {
+                                            Text(UnitFormatter.shared.formatLocalHourShort(epochMs: h.epochMs, timeZoneId: spot.timeZoneId))
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                            Image(systemName: "location.north.fill")
+                                                .rotationEffect(.degrees(Double((h.windDirectionDeg + 180) % 360)))
+                                                .foregroundStyle(.teal)
+                                            Text(UnitFormatter.shared.formatWind(knots: h.windKnots, unit: prefs.windUnit))
+                                                .font(.caption.bold())
+                                                .lineLimit(1)
+                                                .fixedSize(horizontal: true, vertical: false)
+                                            Text(UnitFormatter.shared.compassCardinal(deg: h.windDirectionDeg))
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                        }
+                                        .frame(minWidth: 70)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Temperature, Rain & Atmosphere
+                    if !dayWeather.isEmpty {
+                        let currentW = dayWeather.min { abs($0.epochMs - nowMs) < abs($1.epochMs - nowMs) } ?? dayWeather.first!
+                        let highF = dayWeather.map(\.tempF).max() ?? currentW.tempF
+                        let lowF = dayWeather.map(\.tempF).min() ?? currentW.tempF
+                        let totalRainIn = dayWeather.map(\.precipInches).reduce(0, +)
+                        let peakProb = dayWeather.map(\.precipProbPct).max() ?? 0
+
+                        GroupBox("Temperature, Rain & Atmosphere") {
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(UnitFormatter.shared.formatTemp(tempF: currentW.tempF, unit: prefs.tempUnit)) (Feels \(UnitFormatter.shared.formatTemp(tempF: currentW.feelsLikeF, unit: prefs.tempUnit)))")
+                                            .font(.subheadline.bold())
+                                        Text("H \(UnitFormatter.shared.formatTemp(tempF: highF, unit: prefs.tempUnit)) • L \(UnitFormatter.shared.formatTemp(tempF: lowF, unit: prefs.tempUnit))")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text(UnitFormatter.shared.formatPrecip(inches: totalRainIn, heightUnit: prefs.heightUnit))
+                                            .font(.subheadline.bold())
+                                        Text("Peak \(peakProb)% chance")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+
+                                HStack(spacing: 8) {
+                                    AtmosphereTile(title: "Humidity", value: currentW.relativeHumidityPct.map { "\($0.intValue)%" } ?? "—")
+                                    AtmosphereTile(title: "Dew Pt", value: currentW.dewPointF.map { UnitFormatter.shared.formatTemp(tempF: $0.doubleValue, unit: prefs.tempUnit) } ?? "—")
+                                    AtmosphereTile(title: "Visibility", value: currentW.visibilityMiles.map { UnitFormatter.shared.formatVisibility(miles: $0.doubleValue, heightUnit: prefs.heightUnit) } ?? "—")
+                                    AtmosphereTile(title: "UV", value: currentW.uvIndex.map { UnitFormatter.shared.formatDecimal(value: $0.doubleValue, decimals: 1) } ?? "—")
+                                }
+
+                                if dayWeather.count >= 2 {
+                                    Text("Hourly Temperature")
+                                        .font(.caption.bold())
+                                    Chart {
+                                        ForEach(dayWeather, id: \.epochMs) { h in
+                                            let dt = Date(timeIntervalSince1970: Double(h.epochMs) / 1000.0)
+                                            let airVal = UnitFormatter.shared.convertTemp(tempF: h.tempF, unit: prefs.tempUnit)
+                                            let feelsVal = UnitFormatter.shared.convertTemp(tempF: h.feelsLikeF, unit: prefs.tempUnit)
+                                            AreaMark(
+                                                x: .value("Time", dt),
+                                                y: .value("Air", airVal)
+                                            )
+                                            .foregroundStyle(Color.orange.opacity(0.18))
+                                            LineMark(
+                                                x: .value("Time", dt),
+                                                y: .value("Air", airVal),
+                                                series: .value("Temp", "Air")
+                                            )
+                                            .foregroundStyle(.orange)
+                                            LineMark(
+                                                x: .value("Time", dt),
+                                                y: .value("Feels", feelsVal),
+                                                series: .value("Temp", "Feels")
+                                            )
+                                            .foregroundStyle(.blue)
+                                            .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                                        }
+                                    }
+                                    .frame(height: 120)
+
+                                    Text("Hourly Rain Chance (%) & Rainfall")
+                                        .font(.caption.bold())
+                                    Chart {
+                                        ForEach(dayWeather, id: \.epochMs) { h in
+                                            let dt = Date(timeIntervalSince1970: Double(h.epochMs) / 1000.0)
+                                            BarMark(
+                                                x: .value("Time", dt),
+                                                y: .value("Rain", min(100.0, h.precipInches * 200.0))
+                                            )
+                                            .foregroundStyle(Color.cyan.opacity(0.45))
+                                            LineMark(
+                                                x: .value("Time", dt),
+                                                y: .value("Chance", Double(h.precipProbPct))
+                                            )
+                                            .foregroundStyle(.indigo)
+                                        }
+                                    }
+                                    .chartYScale(domain: 0...100)
+                                    .frame(height: 115)
+                                }
+                            }
+                        }
+                    }
+
+                    // Tide Curve (Apple Charts)
+                    if let tides = snapshot.tides, dayTidePoints.count >= 2 {
+                        GroupBox("Tides (\(tides.stationName))") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Chart(dayTidePoints, id: \.epochMs) { pt in
+                                    AreaMark(
+                                        x: .value("Time", Date(timeIntervalSince1970: Double(pt.epochMs) / 1000.0)),
+                                        y: .value("Height", pt.heightFt)
+                                    )
+                                    .foregroundStyle(Color.blue.opacity(0.18))
+
+                                    LineMark(
+                                        x: .value("Time", Date(timeIntervalSince1970: Double(pt.epochMs) / 1000.0)),
+                                        y: .value("Height", pt.heightFt)
+                                    )
+                                    .foregroundStyle(.blue)
+                                }
+                                .frame(height: 160)
+
+                                ForEach(dayTideExtremes, id: \.epochMs) { ex in
+                                    HStack {
+                                        Text(ex.isHigh ? "High Tide" : "Low Tide")
+                                        Spacer()
+                                        Text("\(UnitFormatter.shared.formatLocalTime(epochMs: ex.epochMs, timeZoneId: spot.timeZoneId)) • \(UnitFormatter.shared.formatHeight(feet: ex.heightFt, unit: prefs.heightUnit, decimals: 1))")
+                                            .fontWeight(.semibold)
+                                    }
+                                    .font(.subheadline)
+                                }
+                            }
+                        }
+                    }
+
+                    // Tidal Currents (Puget Sound)
+                    if let currents = snapshot.currents, !dayCurrents.isEmpty {
+                        GroupBox("Tidal Currents (\(currents.stationName))") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(dayCurrents, id: \.epochMs) { ev in
+                                    HStack {
+                                        Text(ev.type.label)
+                                            .fontWeight(.semibold)
+                                        Spacer()
+                                        let spd = ev.type == .slack ? "Slack" : "\(UnitFormatter.shared.formatDecimal(value: abs(ev.speedKnots), decimals: 1)) kt"
+                                        Text("\(UnitFormatter.shared.formatLocalTime(epochMs: ev.epochMs, timeZoneId: spot.timeZoneId)) • \(spd)")
+                                    }
+                                    .font(.subheadline)
+                                }
+                            }
+                        }
+                    }
+
+                    // River Hydrology (USGS)
+                    if let river = snapshot.river {
+                        GroupBox("River Hydrology (\(river.siteName))") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                if let latest = river.latest, let cfs = latest.dischargeCfs {
+                                    HStack {
+                                        Text(UnitFormatter.shared.formatCfs(cfs: cfs.doubleValue))
+                                            .font(.title3.bold())
+                                        Spacer()
+                                        Text("\(river.trend.label) \(river.trend.symbol)")
+                                            .fontWeight(.semibold)
+                                    }
+                                }
+                                let cfsHistory = river.history.compactMap { r -> (Date, Double)? in
+                                    guard let cfs = r.dischargeCfs else { return nil }
+                                    return (Date(timeIntervalSince1970: Double(r.epochMs) / 1000.0), cfs.doubleValue)
+                                }
+                                if cfsHistory.count >= 2 {
+                                    Chart(cfsHistory, id: \.0) { item in
+                                        LineMark(
+                                            x: .value("Time", item.0),
+                                            y: .value("CFS", item.1)
+                                        )
+                                        .foregroundStyle(.teal)
+                                    }
+                                    .frame(height: 140)
+                                }
+                            }
+                        }
+                    }
+
+                    // Astronomy & Solunar
+                    if let day = selectedAstro {
+                        GroupBox("Sun, Moon & Solunar") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("Sunrise: \(UnitFormatter.shared.formatLocalTime(epochMs: day.sunriseEpochMs, timeZoneId: spot.timeZoneId))")
+                                    Spacer()
+                                    Text("Sunset: \(UnitFormatter.shared.formatLocalTime(epochMs: day.sunsetEpochMs, timeZoneId: spot.timeZoneId))")
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                Text("Moon: \(day.moonPhaseName) (\(day.moonIlluminationPct)% illuminated)")
+                                    .font(.subheadline)
+                                ForEach(day.solunarWindows, id: \.startEpochMs) { sw in
+                                    Text("\(sw.isMajor ? "Major" : "Minor") Feed: \(UnitFormatter.shared.formatLocalTime(epochMs: sw.startEpochMs, timeZoneId: spot.timeZoneId)) – \(UnitFormatter.shared.formatLocalTime(epochMs: sw.endEpochMs, timeZoneId: spot.timeZoneId))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+
+                    Text(UnitFormatter.shared.formatRelativeAge(fetchedAtEpochMs: snapshot.fetchedAtEpochMs, nowEpochMs: nowMs))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding()
+            } else {
+                ProgressView("Loading spot conditions...")
+                    .padding(40)
+            }
+        }
+        .navigationTitle(uiState.spot?.name ?? "Spot")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    holder.viewModel.toggleFavorite()
+                } label: {
+                    let isFav = uiState.spot?.isFavorite == true
+                    Image(systemName: isFav ? "star.fill" : "star")
+                        .foregroundStyle(isFav ? .yellow : .primary)
+                }
+                Button {
+                    holder.viewModel.refresh(force: true)
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                Button("Edit") {
+                    showEdit = true
+                }
+            }
+        }
+        .refreshable {
+            holder.viewModel.refresh(force: true)
+        }
+        .sheet(isPresented: $showEdit) {
+            NavigationStack {
+                EditSpotView(spotId: spotId)
+            }
+        }
+        .sheet(isPresented: $showMap) {
+            NavigationStack {
+                SpotMapView(initialSpotId: spotId)
+            }
+        }
+        .task {
+            for await state in holder.viewModel.uiState {
+                uiState = state
+            }
+        }
+    }
+
+    private func dayBoundsEpochMs(dayIndex: Int, timeZoneId: String) -> (Int64, Int64) {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: timeZoneId) ?? .current
+        let todayStart = cal.startOfDay(for: Date())
+        let start = cal.date(byAdding: .day, value: dayIndex, to: todayStart) ?? todayStart
+        let end = cal.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86400)
+        return (Int64(start.timeIntervalSince1970 * 1000), Int64(end.timeIntervalSince1970 * 1000))
+    }
+
+    private func dayChipLabel(dayIndex: Int, timeZoneId: String) -> String {
+        if dayIndex == 0 { return "Today" }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: timeZoneId) ?? .current
+        let todayStart = cal.startOfDay(for: Date())
+        let target = cal.date(byAdding: .day, value: dayIndex, to: todayStart) ?? todayStart
+        let df = DateFormatter()
+        df.timeZone = cal.timeZone
+        df.dateFormat = "EEE M/d"
+        return df.string(from: target)
+    }
+}
+
+private struct AtmosphereTile: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(value)
+                .font(.caption.bold())
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}

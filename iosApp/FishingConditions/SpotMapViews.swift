@@ -1,0 +1,263 @@
+import SwiftUI
+import MapKit
+import Shared
+
+struct SpotMapTilePreview: View {
+    let latitude: Double
+    let longitude: Double
+    let rating: ConditionRating?
+
+    private var pinColor: Color {
+        switch rating {
+        case .good: return .green
+        case .fair: return .orange
+        case .poor: return .red
+        default: return .teal
+        }
+    }
+
+    private var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    var body: some View {
+        Map(
+            initialPosition: .region(
+                MKCoordinateRegion(
+                    center: coordinate,
+                    span: MKCoordinateSpan(latitudeDelta: 0.25, longitudeDelta: 0.25)
+                )
+            ),
+            interactionModes: []
+        ) {
+            Annotation("", coordinate: coordinate) {
+                Circle()
+                    .fill(pinColor)
+                    .frame(width: 12, height: 12)
+                    .overlay(Circle().stroke(.white, lineWidth: 2))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+struct SpotMapView: View {
+    let initialSpotId: String?
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var holder: ViewModelStoreHolder<SpotMapViewModel>
+    @State private var uiState = SpotMapUiState(
+        allSpots: [],
+        visibleSpots: [],
+        availableRegions: [],
+        filterMode: .all,
+        selectedRegion: nil,
+        favoriteCount: 0,
+        focusedSpotId: nil,
+        focusedSpot: nil,
+        preferences: UserPreferences(
+            windUnit: .knots,
+            tempUnit: .fahrenheit,
+            heightUnit: .feet,
+            pressureUnit: .inhg
+        ),
+        cameraTarget: nil
+    )
+    @State private var cameraPosition: MapCameraPosition = .region(
+        MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 47.7, longitude: -122.4),
+            span: MKCoordinateSpan(latitudeDelta: 1.5, longitudeDelta: 1.5)
+        )
+    )
+    @State private var lastAppliedVersion: Int32 = -1
+
+    init(initialSpotId: String?) {
+        self.initialSpotId = initialSpotId
+        _holder = StateObject(wrappedValue: ViewModelStoreHolder {
+            SharedViewModels.shared.spotMapHolder(spotId: initialSpotId)
+        })
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Map(position: $cameraPosition) {
+                ForEach(uiState.visibleSpots, id: \.spot.id) { item in
+                    let spot = item.spot
+                    let isFocused = spot.id == uiState.focusedSpotId
+                    let pinColor = colorFor(item.snapshot?.assessment.rating)
+                    Annotation(spot.name, coordinate: CLLocationCoordinate2D(latitude: spot.latitude, longitude: spot.longitude)) {
+                        Button {
+                            holder.viewModel.selectSpot(spotId: spot.id)
+                        } label: {
+                            Circle()
+                                .fill(pinColor)
+                                .frame(width: isFocused ? 22 : 15, height: isFocused ? 22 : 15)
+                                .overlay(
+                                    Circle().stroke(spot.isFavorite ? Color.yellow : Color.white, lineWidth: isFocused ? 3 : 2)
+                                )
+                                .shadow(radius: isFocused ? 4 : 1)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .ignoresSafeArea(edges: .bottom)
+
+            VStack(spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        MapChip(
+                            title: "All (\(uiState.allSpots.count))",
+                            selected: uiState.filterMode == .all
+                        ) {
+                            holder.viewModel.selectAll()
+                        }
+                        MapChip(
+                            title: "★ Favorites (\(uiState.favoriteCount))",
+                            selected: uiState.filterMode == .favorites
+                        ) {
+                            holder.viewModel.selectFavorites()
+                        }
+                        ForEach(uiState.availableRegions, id: \.self) { region in
+                            MapChip(
+                                title: region,
+                                selected: uiState.filterMode == .region && uiState.selectedRegion == region
+                            ) {
+                                holder.viewModel.selectRegion(region: region)
+                            }
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+                .padding(.top, 8)
+
+                Spacer()
+
+                if let focused = uiState.focusedSpot {
+                    FocusedSpotMapCard(
+                        item: focused,
+                        preferences: uiState.preferences,
+                        onToggleFavorite: {
+                            holder.viewModel.toggleFavorite(spotId: focused.spot.id)
+                        }
+                    )
+                    .padding(.horizontal)
+                    .padding(.bottom, 12)
+                }
+            }
+        }
+        .navigationTitle("Fishing Locations Map")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Done") { dismiss() }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    holder.viewModel.recenterOnFocused()
+                } label: {
+                    Image(systemName: "location.fill")
+                }
+            }
+        }
+        .task {
+            for await state in holder.viewModel.uiState {
+                uiState = state
+                if let target = state.cameraTarget, target.version != lastAppliedVersion {
+                    lastAppliedVersion = target.version
+                    let delta = max(0.08, 360.0 / pow(2.0, target.zoom))
+                    withAnimation {
+                        cameraPosition = .region(
+                            MKCoordinateRegion(
+                                center: CLLocationCoordinate2D(latitude: target.latitude, longitude: target.longitude),
+                                span: MKCoordinateSpan(latitudeDelta: delta, longitudeDelta: delta)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func colorFor(_ rating: ConditionRating?) -> Color {
+        switch rating {
+        case .good: return .green
+        case .fair: return .orange
+        case .poor: return .red
+        default: return .teal
+        }
+    }
+}
+
+private struct MapChip: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(selected ? Color.teal : Color(.systemBackground).opacity(0.92))
+                .foregroundStyle(selected ? .white : .primary)
+                .clipShape(Capsule())
+                .shadow(radius: 2)
+        }
+    }
+}
+
+private struct FocusedSpotMapCard: View {
+    let item: SpotWithConditions
+    let preferences: UserPreferences
+    let onToggleFavorite: () -> Void
+
+    var body: some View {
+        let spot = item.spot
+        let snapshot = item.snapshot
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let currentWeather = snapshot?.weather.min { abs($0.epochMs - nowMs) < abs($1.epochMs - nowMs) }
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(spot.name)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Text("\(spot.region) • \(spot.waterType.displayName)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let rating = snapshot?.assessment.rating {
+                    RatingPill(rating: rating)
+                }
+                Button(action: onToggleFavorite) {
+                    Image(systemName: spot.isFavorite ? "star.fill" : "star")
+                        .foregroundStyle(spot.isFavorite ? .yellow : .secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack {
+                if let w = currentWeather {
+                    Label(
+                        "\(UnitFormatter.shared.formatWind(knots: w.windKnots, unit: preferences.windUnit)) \(UnitFormatter.shared.compassCardinal(deg: w.windDirectionDeg))",
+                        systemImage: "wind"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                }
+                Spacer()
+                NavigationLink("View Forecast") {
+                    SpotDetailView(spotId: spot.id)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding()
+        .background(.ultraThickMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(radius: 6)
+    }
+}

@@ -1,0 +1,327 @@
+package org.fishingconditions.ui.platform
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import org.fishingconditions.domain.engine.SlippyTileMath
+import org.fishingconditions.domain.model.ConditionRating
+import org.fishingconditions.domain.model.SpotWithConditions
+import org.fishingconditions.presentation.MapCameraTarget
+import org.fishingconditions.ui.theme.MaritimeColors
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+private const val TILE_SIZE_PX = 256.0
+private const val MIN_ZOOM = 4.0
+private const val MAX_ZOOM = 15.0
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+actual fun PlatformInteractiveMap(
+    spots: List<SpotWithConditions>,
+    focusedSpotId: String?,
+    cameraTarget: MapCameraTarget?,
+    onSelectSpot: (String) -> Unit,
+    modifier: Modifier
+) {
+    var centerLat by remember { mutableDoubleStateOf(47.7) }
+    var centerLon by remember { mutableDoubleStateOf(-122.4) }
+    var zoom by remember { mutableDoubleStateOf(8.5) }
+    var lastAppliedCameraVersion by remember { mutableIntStateOf(-1) }
+
+    LaunchedEffect(cameraTarget?.version) {
+        cameraTarget?.let { target ->
+            if (target.version != lastAppliedCameraVersion) {
+                lastAppliedCameraVersion = target.version
+                centerLat = target.latitude.coerceIn(-85.0, 85.0)
+                centerLon = target.longitude
+                zoom = target.zoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
+            }
+        }
+    }
+
+    val tileBitmaps = remember { mutableStateMapOf<String, ImageBitmap>() }
+    val orderedSpots = remember(spots, focusedSpotId) {
+        spots.sortedBy { it.spot.id == focusedSpotId }
+    }
+    val currentSpots by rememberUpdatedState(orderedSpots)
+    val currentOnSelectSpot by rememberUpdatedState(onSelectSpot)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .background(Color(0xFFDCE7EE))
+            .clipToBounds()
+    ) {
+        val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val heightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+        val tapRadiusPx = with(density) { 24.dp.toPx() }
+
+        val tileZoom = zoom.toInt().coerceIn(MIN_ZOOM.toInt(), MAX_ZOOM.toInt())
+        val scaleFromTileZoom = 2.0.pow(zoom - tileZoom)
+        val tileDrawPx = TILE_SIZE_PX * scaleFromTileZoom
+
+        val centerWorld = SlippyTileMath.latLonToWorldPixel(centerLat, centerLon, zoom, TILE_SIZE_PX)
+        val topLeftWorldX = centerWorld.x - widthPx / 2.0
+        val topLeftWorldY = centerWorld.y - heightPx / 2.0
+
+        val tileCount = 1 shl tileZoom
+        val minTileX = floor(topLeftWorldX / tileDrawPx).toInt()
+        val maxTileX = ceil((topLeftWorldX + widthPx) / tileDrawPx).toInt()
+        val minTileY = floor(topLeftWorldY / tileDrawPx).toInt().coerceIn(0, tileCount - 1)
+        val maxTileY = ceil((topLeftWorldY + heightPx) / tileDrawPx).toInt().coerceIn(0, tileCount - 1)
+
+        LaunchedEffect(tileZoom, minTileX, maxTileX, minTileY, maxTileY) {
+            coroutineScope {
+                for (tx in minTileX..maxTileX) {
+                    val wrappedX = ((tx % tileCount) + tileCount) % tileCount
+                    for (ty in minTileY..maxTileY) {
+                        val key = "${tileZoom}_${wrappedX}_$ty"
+                        if (!tileBitmaps.containsKey(key)) {
+                            launch {
+                                PlatformMapTileLoader.loadTile(tileZoom, wrappedX, ty)?.let { bmp ->
+                                    tileBitmaps[key] = bmp
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val worldWidthAtZoom = TILE_SIZE_PX * 2.0.pow(zoom)
+
+        fun spotScreenOffset(lat: Double, lon: Double): Offset {
+            val pt = SlippyTileMath.latLonToWorldPixel(lat, lon, zoom, TILE_SIZE_PX)
+            var dx = pt.x - centerWorld.x
+            if (dx > worldWidthAtZoom / 2.0) dx -= worldWidthAtZoom
+            if (dx < -worldWidthAtZoom / 2.0) dx += worldWidthAtZoom
+            val sx = (widthPx / 2.0 + dx).toFloat()
+            val sy = (heightPx / 2.0 + (pt.y - centerWorld.y)).toFloat()
+            return Offset(sx, sy)
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .onPointerEvent(PointerEventType.Scroll) { event ->
+                    val scrollY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                    if (scrollY != 0f) {
+                        zoom = (zoom - scrollY * 0.25).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                    }
+                }
+                .pointerInput(widthPx, heightPx) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        val cWorld = SlippyTileMath.latLonToWorldPixel(centerLat, centerLon, zoom, TILE_SIZE_PX)
+                        val updated = SlippyTileMath.worldPixelToLatLon(
+                            worldX = cWorld.x - dragAmount.x,
+                            worldY = cWorld.y - dragAmount.y,
+                            zoom = zoom,
+                            tileSize = TILE_SIZE_PX
+                        )
+                        centerLat = updated.latitude.coerceIn(-85.0, 85.0)
+                        centerLon = updated.longitude
+                    }
+                }
+                .pointerInput(widthPx, heightPx) {
+                    detectTapGestures { tapOffset ->
+                        val curWorld = SlippyTileMath.latLonToWorldPixel(centerLat, centerLon, zoom, TILE_SIZE_PX)
+                        val curWorldW = TILE_SIZE_PX * 2.0.pow(zoom)
+                        var hitId: String? = null
+                        var bestDist = Double.MAX_VALUE
+                        currentSpots.forEach { item ->
+                            val pt = SlippyTileMath.latLonToWorldPixel(
+                                item.spot.latitude,
+                                item.spot.longitude,
+                                zoom,
+                                TILE_SIZE_PX
+                            )
+                            var dx = pt.x - curWorld.x
+                            if (dx > curWorldW / 2.0) dx -= curWorldW
+                            if (dx < -curWorldW / 2.0) dx += curWorldW
+                            val sx = (widthPx / 2.0 + dx).toFloat()
+                            val sy = (heightPx / 2.0 + (pt.y - curWorld.y)).toFloat()
+                            val d = hypot((tapOffset.x - sx).toDouble(), (tapOffset.y - sy).toDouble())
+                            if (d <= tapRadiusPx && d <= bestDist) {
+                                bestDist = d
+                                hitId = item.spot.id
+                            }
+                        }
+                        hitId?.let(currentOnSelectSpot)
+                    }
+                }
+        ) {
+            for (tx in minTileX..maxTileX) {
+                val wrappedX = ((tx % tileCount) + tileCount) % tileCount
+                val drawX = (tx * tileDrawPx - topLeftWorldX).roundToInt()
+                val drawNextX = ((tx + 1) * tileDrawPx - topLeftWorldX).roundToInt()
+                val dstW = (drawNextX - drawX).coerceAtLeast(1)
+
+                for (ty in minTileY..maxTileY) {
+                    val key = "${tileZoom}_${wrappedX}_$ty"
+                    val bmp = tileBitmaps[key] ?: continue
+                    val drawY = (ty * tileDrawPx - topLeftWorldY).roundToInt()
+                    val drawNextY = ((ty + 1) * tileDrawPx - topLeftWorldY).roundToInt()
+                    val dstH = (drawNextY - drawY).coerceAtLeast(1)
+                    drawImage(
+                        image = bmp,
+                        dstOffset = IntOffset(drawX, drawY),
+                        dstSize = IntSize(dstW, dstH)
+                    )
+                }
+            }
+
+            orderedSpots.forEach { item ->
+                val spot = item.spot
+                val isFocused = spot.id == focusedSpotId
+                val pos = spotScreenOffset(spot.latitude, spot.longitude)
+                if (pos.x < -40f || pos.x > size.width + 40f || pos.y < -40f || pos.y > size.height + 40f) {
+                    return@forEach
+                }
+
+                val pinColor = when (item.snapshot?.assessment?.rating) {
+                    ConditionRating.GOOD -> MaritimeColors.GoodGreen
+                    ConditionRating.FAIR -> MaritimeColors.FairAmber
+                    ConditionRating.POOR -> MaritimeColors.PoorRed
+                    null -> MaritimeColors.MarineTeal
+                }
+                val borderColor = if (spot.isFavorite) Color(0xFFF59E0B) else Color.White
+
+                if (isFocused) {
+                    drawCircle(
+                        color = Color(0x550284C7),
+                        radius = 24.dp.toPx(),
+                        center = pos
+                    )
+                }
+                val outerRadius = if (isFocused) 13.dp.toPx() else 9.dp.toPx()
+                val innerRadius = if (isFocused) 9.5.dp.toPx() else 6.5.dp.toPx()
+                drawCircle(color = borderColor, radius = outerRadius, center = pos)
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.25f),
+                    radius = outerRadius,
+                    center = pos,
+                    style = Stroke(width = 1.5f)
+                )
+                drawCircle(color = pinColor, radius = innerRadius, center = pos)
+            }
+        }
+
+        // Floating name pill above the focused spot pin when visible on canvas.
+        orderedSpots.firstOrNull { it.spot.id == focusedSpotId }?.let { focused ->
+            val pos = spotScreenOffset(focused.spot.latitude, focused.spot.longitude)
+            if (pos.x in 40f..(widthPx - 40f) && pos.y in 60f..(heightPx - 40f)) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    shape = RoundedCornerShape(999.dp),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.offset {
+                        IntOffset(
+                            x = (pos.x - with(density) { 70.dp.toPx() }).roundToInt().coerceIn(8, (widthPx - with(density) { 150.dp.toPx() }).roundToInt().coerceAtLeast(8)),
+                            y = (pos.y - with(density) { 44.dp.toPx() }).roundToInt().coerceAtLeast(8)
+                        )
+                    }
+                ) {
+                    Text(
+                        text = focused.spot.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        // Desktop zoom + OSM attribution controls in the bottom-start corner.
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilledTonalIconButton(
+                onClick = { zoom = (zoom + 1.0).coerceAtMost(MAX_ZOOM) },
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                ),
+                modifier = Modifier.size(38.dp)
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "Zoom in")
+            }
+            FilledTonalIconButton(
+                onClick = { zoom = (zoom - 1.0).coerceAtLeast(MIN_ZOOM) },
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                ),
+                modifier = Modifier.size(38.dp)
+            ) {
+                Icon(Icons.Rounded.Remove, contentDescription = "Zoom out")
+            }
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f),
+                shape = RoundedCornerShape(6.dp)
+            ) {
+                Text(
+                    text = "© OpenStreetMap contributors",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}

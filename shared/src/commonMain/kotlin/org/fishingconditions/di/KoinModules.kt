@@ -1,0 +1,65 @@
+package org.fishingconditions.di
+
+import org.fishingconditions.data.local.AppDatabase
+import org.fishingconditions.data.remote.NoaaCoopsClient
+import org.fishingconditions.data.remote.NwsAlertsClient
+import org.fishingconditions.data.remote.OpenMeteoClient
+import org.fishingconditions.data.remote.UsgsWaterClient
+import org.fishingconditions.data.remote.createHttpClient
+import org.fishingconditions.data.remote.createSharedJson
+import org.fishingconditions.data.repository.FishingRepository
+import org.fishingconditions.domain.engine.AstronomyEngine
+import org.fishingconditions.domain.engine.ConditionEvaluator
+import org.fishingconditions.domain.engine.HarmonicTidePredictor
+import org.fishingconditions.presentation.EditSpotViewModel
+import org.fishingconditions.presentation.SettingsViewModel
+import org.fishingconditions.presentation.SpotDetailViewModel
+import org.fishingconditions.presentation.SpotListViewModel
+import org.fishingconditions.presentation.SpotMapViewModel
+import org.fishingconditions.presentation.StationDiscoveryViewModel
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+
+expect fun platformModule(): Module
+
+val sharedModule = module {
+    single { createSharedJson() }
+    single { createHttpClient(get()) }
+
+    single { OpenMeteoClient(get()) }
+    single { NoaaCoopsClient(get()) }
+    single { UsgsWaterClient(get()) }
+    single { NwsAlertsClient(get()) }
+
+    single { AstronomyEngine() }
+    single { HarmonicTidePredictor() }
+    single { ConditionEvaluator() }
+
+    single { get<AppDatabase>().spotDao() }
+    single { get<AppDatabase>().conditionCacheDao() }
+    single { get<AppDatabase>().preferencesDao() }
+
+    single {
+        FishingRepository(
+            spotDao = get(),
+            cacheDao = get(),
+            preferencesDao = get(),
+            openMeteoClient = get(),
+            noaaCoopsClient = get(),
+            usgsWaterClient = get(),
+            nwsAlertsClient = get(),
+            astronomyEngine = get(),
+            harmonicTidePredictor = get(),
+            conditionEvaluator = get(),
+            json = get()
+        )
+    }
+
+    viewModel { SpotListViewModel(get()) }
+    viewModel { (spotId: String) -> SpotDetailViewModel(get(), spotId) }
+    viewModel { (spotId: String?) -> EditSpotViewModel(get(), spotId) }
+    viewModel { SettingsViewModel(get()) }
+    viewModel { StationDiscoveryViewModel(get()) }
+    viewModel { (spotId: String?) -> SpotMapViewModel(get(), spotId) }
+}
