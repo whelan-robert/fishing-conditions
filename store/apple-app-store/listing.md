@@ -30,10 +30,11 @@
 
   KEY FEATURES
   • Personal Go / Caution / No-Go Verdicts: Scores each location against your tolerances for wind, gusts, wave height, tidal current speed, exposed wind compass arcs, and river flow thresholds. Flags dangerous Puget Sound wind-against-tide steep chop conditions and NWS marine advisories.
-  • 10-Day Hourly Charts & Swift Charts Views: Inspect sustained wind vs. gusts, air & feels-like temperature, rain probability & accumulation, humidity, dew point, visibility, UV index, pressure trends, and top upcoming daylight windows.
-  • Saltwater Tides, Currents & Swell: Live 264-hour NOAA CO-OPS tide curves and PUG* tidal current predictions, Open-Meteo marine swell & SST (up to 8 days), plus an offline harmonic tide predictor for Cabo San Lucas, San José del Cabo, and La Paz.
-  • Freshwater River Hydrology: Real-time USGS discharge (CFS), gauge height, 12-hour rising/falling trends, water temperature, and 48-hour hydrographs.
-  • 36+ Curated Waters & Station Discovery: Starred Favorites default view, Apple MapKit location previews and multi-spot maps, plus live NOAA/USGS station search & import with automatic nearest-tide pairing.
+  • Interactive Swift Charts & 10-Day Forecasts: Touch-drag across Wind vs. Gusts, Temperature, Rain, 264-hour Tide Curves, and River Hydrograph charts for live crosshair values alongside UV index, humidity, pressure trends, and best daylight windows.
+  • Saltwater Tides, Buoys, Currents & Harmonics: Live NOAA CO-OPS tides and PUG* currents, Canadian Hydrographic Service (CHS IWLS) stations across the San Juan / Gulf Islands, NOAA NDBC offshore wave buoys, Open-Meteo marine swell & SST, plus offline harmonic tides for Cabo San Lucas, San José del Cabo, East Cape, Loreto, La Paz, and Magdalena Bay.
+  • Freshwater River Hydrology & Local Alerts: Real-time USGS discharge (CFS), gauge height, 12-hour rising/falling trends, 48-hour hydrographs, and optional local background alerts when Favorites hit daylight GO windows or advisories trigger.
+  • Drop-a-Pin Custom Spots, Clustering & Widgets: Starred Favorites default view, Apple MapKit pin clustering and long-press custom spot creation with nearest-station pairing, home-screen Favorites WidgetKit extension, live NOAA/USGS station discovery, and JSON backup export/import.
+  • Native iPad & iPhone Support: Multi-column NavigationSplitView on iPad and landscape foldables alongside streamlined iPhone navigation.
 
   SAFETY NOTICE
   Forecasts, tide/current predictions, and ratings are informational trip-planning aids only—not a substitute for official USCG/NOAA navigation charts, marine weather broadcasts, or sound on-water judgment.
@@ -44,7 +45,10 @@
 - **Support URL:** `https://fishingconditions.org/support`
 - **Privacy Policy URL:** `https://fishingconditions.org/privacy`
 - **App Privacy ("Nutrition Label"):** **Data Not Collected**
-- **Privacy Manifest Checked In:** `iosApp/FishingConditions/PrivacyInfo.xcprivacy`
+- **Privacy Manifests Checked In:**
+  - `iosApp/FishingConditions/PrivacyInfo.xcprivacy` (`NSPrivacyAccessedAPICategoryFileTimestamp` `C617.1`, `NSPrivacyAccessedAPICategoryUserDefaults` `CA92.1`/`1C8F.1`)
+  - `iosApp/FishingConditionsWidget/PrivacyInfo.xcprivacy` (`NSPrivacyAccessedAPICategoryUserDefaults` `CA92.1`/`1C8F.1`)
+- **Entitlements & App Group:** `group.org.fishingconditions.ios` configured in `FishingConditions.entitlements` and `FishingConditionsWidget.entitlements` (ensure the App Group ID is registered on your Apple Developer Team before archiving).
 
 ## App Review Notes
 ```text

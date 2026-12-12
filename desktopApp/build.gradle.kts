@@ -51,6 +51,23 @@ compose.desktop {
                 bundleID = "org.fishingconditions.desktop"
                 dockName = "Fishing Conditions"
                 iconFile.set(project.file("packaging/icons/app_icon.icns"))
+                val macSigningIdentity = System.getenv("MACOS_SIGNING_IDENTITY")
+                if (!macSigningIdentity.isNullOrBlank()) {
+                    signing {
+                        sign.set(true)
+                        identity.set(macSigningIdentity)
+                    }
+                }
+                val appleId = System.getenv("APPLE_NOTARIZATION_APPLE_ID")
+                val applePassword = System.getenv("APPLE_NOTARIZATION_PASSWORD")
+                val appleTeamId = System.getenv("APPLE_TEAM_ID")
+                if (!appleId.isNullOrBlank() && !applePassword.isNullOrBlank() && !appleTeamId.isNullOrBlank()) {
+                    notarization {
+                        appleID.set(appleId)
+                        password.set(applePassword)
+                        teamID.set(appleTeamId)
+                    }
+                }
             }
             windows {
                 iconFile.set(project.file("packaging/icons/app_icon.ico"))

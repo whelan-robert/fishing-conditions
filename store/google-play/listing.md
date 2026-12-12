@@ -23,17 +23,17 @@ KEY FEATURES
 • Personal Go / Caution / No-Go Scoring
 Configure each spot's tolerance for wind, gusts, wave height, tidal current speed, exposed wind compass arcs, and river flow min/max bounds. Includes automatic Puget Sound wind-against-tide steep chop warnings and National Weather Service marine alerts.
 
-• 10-Day Hourly Forecasts & Y-Axis Scaled Graphs
-Compare Wind & Gusts against your personal limit, Air & Feels-Like Temperature, Rain Probability & Hourly Accumulation, Humidity, Dew Point, Visibility, UV Index, Barometric Pressure trend arrows, and top upcoming daylight fishing windows.
+• Interactive Chart Scrubbing & 10-Day Forecasts
+Touch-drag across Wind & Gusts, Air & Feels-Like Temperature, Rain Probability & Accumulation, 264-hour Tide Curves, and River Hydrograph charts with live crosshair readouts, plus Humidity, Dew Point, Visibility, UV Index, Barometric Pressure trends, and top upcoming daylight fishing windows.
 
-• Saltwater Tides, Tidal Currents & Marine Swell
-Live 264-hour NOAA CO-OPS tide curves and PUG* current predictions in Puget Sound, Open-Meteo marine wave/swell period and SST (up to 8 days), plus a built-in offline harmonic tide predictor for Cabo San Lucas, San José del Cabo, and La Paz.
+• Saltwater Tides, Currents, Buoys & Harmonics
+Live NOAA CO-OPS tide curves and PUG* tidal current predictions, Canadian Hydrographic Service (CHS IWLS) stations for San Juan / Gulf Islands waters, live NOAA NDBC offshore wave/swell & SST buoys, Open-Meteo marine forecasts, plus built-in offline harmonic tide predictions for Cabo San Lucas, San José del Cabo, East Cape, Loreto, La Paz, and Magdalena Bay.
 
-• Freshwater River Hydrology (USGS)
-Instantaneous river discharge (CFS), gauge height, 12-hour rising/falling trends, water temperature, and a 48-hour hydrograph benchmarked against fishable min/max flows.
+• Freshwater River Hydrology & Condition Alerts
+USGS instantaneous river discharge (CFS), gauge height, 12-hour trends, water temperature, and optional on-device background notifications when Favorite spots hit a daylight GO window or NWS/river flood advisories trigger.
 
-• 36+ Built-In Waters, Favorites & Live Station Discovery
-Pin your go-to waters on the default Favorites tab, inspect Slippy-tile previews and interactive OpenStreetMap views, or search live NOAA and USGS directories to import stations with automatic nearest-tide pairing.
+• Drop-a-Pin Custom Spots, Clustering & Home-Screen Widgets
+Pin your go-to waters on the default Favorites tab or home-screen widget, view zoom-clustered OpenStreetMap maps, long-press anywhere to drop a pin and auto-pair the nearest tide/current or river station, search live NOAA/USGS directories, and export/import local JSON backups.
 
 • Material 3 Adaptive Design
 Clean single-pane navigation on phones and dual-pane List-Detail + Navigation Rail layouts on tablets and foldables.

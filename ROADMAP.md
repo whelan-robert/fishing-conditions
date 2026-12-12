@@ -6,8 +6,8 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 
 ## P0 — Release & Distribution Readiness
 
-- [ ] Publish `v1.0.0` GitHub Release with macOS (`.dmg`), Windows (`.msi` / `.exe`), and Android APK binaries — [#1](https://github.com/whelan-robert/fishing-conditions/issues/1)
-- [ ] Configure production signing, R8 shrinking (Room/Ktor/Koin keep rules — rules & `:androidApp:bundleRelease` configured), Apple Developer ID notarization, Windows Authenticode, and `iosArm64` release archive — [#2](https://github.com/whelan-robert/fishing-conditions/issues/2)
+- [ ] Publish `v1.0.0` GitHub Release with macOS (`.dmg`), Windows (`.msi` / `.exe`), Android `.apk`/`.aab`, and `SHA256SUMS.txt` (automated via [`.github/workflows/desktop-installers.yml`](.github/workflows/desktop-installers.yml) on `v*` tag push) — [#1](https://github.com/whelan-robert/fishing-conditions/issues/1)
+- [ ] Configure production signing credentials & run store releases: R8/WorkManager/Widget ProGuard rules (`androidApp/proguard-rules.pro`), Android upload keystore helper (`scripts/create-android-keystore.sh`), macOS signing/notarization hooks (`desktopApp/build.gradle.kts`), Windows Authenticode CI hook, iOS App Group entitlements & widget `PrivacyInfo.xcprivacy`, and full runbook (`docs/RELEASE.md`) checked in — [#2](https://github.com/whelan-robert/fishing-conditions/issues/2)
 - [x] Sync personal Pixel device build to `org.fishingconditions.android` (replacing earlier `com.fishingconditions.android` debug build)
 
 ### Store Publishing & Compliance (Apple App Store & Google Play)
@@ -15,11 +15,11 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 - [x] **Privacy Policy, Support & Safety Disclaimer (`fishingconditions.org`)** — [#8](https://github.com/whelan-robert/fishing-conditions/issues/8)
   - Published `https://fishingconditions.org/privacy` & `https://fishingconditions.org/support`, plus in-app Marine & Weather Safety Notices
 - [ ] **Google Play Store Submission (`org.fishingconditions.android`)** — [#9](https://github.com/whelan-robert/fishing-conditions/issues/9)
-  - Checked in: `androidApp/proguard-rules.pro`, R8 `.aab` config, `store/google-play/icon-512.png`, `store/google-play/feature-graphic-1024x500.png`, `store/google-play/listing.md`
-  - Remaining: upload keystore & Play App Signing, tablet screenshots, Play Console declarations & closed testing rollout
+  - Checked in: `androidApp/proguard-rules.pro` (hardened for Ktor/Room/WorkManager/Widget), R8 `.aab` config, `scripts/create-android-keystore.sh`, `store/google-play/icon-512.png`, `store/google-play/feature-graphic-1024x500.png`, updated `store/google-play/listing.md`
+  - Remaining: generate upload keystore, capture tablet screenshots, Play Console declarations & closed testing rollout
 - [ ] **Apple App Store Submission (`org.fishingconditions.ios`)** — [#10](https://github.com/whelan-robert/fishing-conditions/issues/10)
-  - Checked in: `iosApp/FishingConditions/PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption = NO` & Release `iosArm64` config in `iosApp/project.yml`, `store/apple-app-store/listing.md`
-  - Remaining: Apple Developer signing profile, `iosArm64` TestFlight archive, required 6.9" iPhone/iPad screenshots & App Store Connect submission
+  - Checked in: `iosApp/FishingConditions/PrivacyInfo.xcprivacy` + `FishingConditionsWidget/PrivacyInfo.xcprivacy`, App Group (`group.org.fishingconditions.ios`) `.entitlements`, `ITSAppUsesNonExemptEncryption = NO` & Release `iosArm64` config in `iosApp/project.yml`, updated `store/apple-app-store/listing.md`
+  - Remaining: Apple Developer signing profile (`group.org.fishingconditions.ios`), `iosArm64` TestFlight archive, required 6.9" iPhone/iPad screenshots & App Store Connect submission
 
 ## P1 — High-Value Angler Features
 
