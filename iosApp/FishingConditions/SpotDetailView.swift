@@ -22,6 +22,11 @@ struct SpotDetailView: View {
     )
     @State private var showEdit = false
     @State private var showMap = false
+    @State private var selectedWindDate: Date? = nil
+    @State private var selectedTempDate: Date? = nil
+    @State private var selectedRainDate: Date? = nil
+    @State private var selectedTideDate: Date? = nil
+    @State private var selectedRiverDate: Date? = nil
 
     init(spotId: String) {
         self.spotId = spotId
@@ -126,6 +131,14 @@ struct SpotDetailView: View {
                     GroupBox("Wind & Weather") {
                         VStack(alignment: .leading, spacing: 10) {
                             if dayWeather.count >= 2 {
+                                let scrubbedWind = nearestByDate(dayWeather, target: selectedWindDate) { $0.epochMs }
+                                let windReadout = scrubbedWind.map { w in
+                                    "\(UnitFormatter.shared.formatLocalTime(epochMs: w.epochMs, timeZoneId: spot.timeZoneId)) • \(UnitFormatter.shared.formatWind(knots: w.windKnots, unit: prefs.windUnit)) (G \(UnitFormatter.shared.formatWind(knots: w.windGustKnots, unit: prefs.windUnit))) \(UnitFormatter.shared.compassCardinal(deg: w.windDirectionDeg))"
+                                }
+                                ScrubReadoutBar(
+                                    activeText: windReadout,
+                                    placeholderText: "Touch & drag chart to inspect wind"
+                                )
                                 Chart {
                                     ForEach(dayWeather, id: \.epochMs) { h in
                                         let dt = Date(timeIntervalSince1970: Double(h.epochMs) / 1000.0)
@@ -150,7 +163,20 @@ struct SpotDetailView: View {
                                         .foregroundStyle(.orange)
                                         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                                     }
+                                    if let sel = scrubbedWind {
+                                        let sdt = Date(timeIntervalSince1970: Double(sel.epochMs) / 1000.0)
+                                        let sw = UnitFormatter.shared.convertWind(knots: sel.windKnots, unit: prefs.windUnit)
+                                        let sg = UnitFormatter.shared.convertWind(knots: sel.windGustKnots, unit: prefs.windUnit)
+                                        RuleMark(x: .value("Inspect", sdt))
+                                            .foregroundStyle(Color.primary.opacity(0.45))
+                                            .lineStyle(StrokeStyle(lineWidth: 1.5))
+                                        PointMark(x: .value("Time", sdt), y: .value("Wind", sw))
+                                            .foregroundStyle(.teal)
+                                        PointMark(x: .value("Time", sdt), y: .value("Gusts", sg))
+                                            .foregroundStyle(.orange)
+                                    }
                                 }
+                                .chartXSelection(value: $selectedWindDate)
                                 .frame(height: 120)
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -218,6 +244,14 @@ struct SpotDetailView: View {
                                 if dayWeather.count >= 2 {
                                     Text("Hourly Temperature")
                                         .font(.caption.bold())
+                                    let scrubbedTemp = nearestByDate(dayWeather, target: selectedTempDate) { $0.epochMs }
+                                    let tempReadout = scrubbedTemp.map { t in
+                                        "\(UnitFormatter.shared.formatLocalTime(epochMs: t.epochMs, timeZoneId: spot.timeZoneId)) • Air \(UnitFormatter.shared.formatTemp(tempF: t.tempF, unit: prefs.tempUnit)) • Feels \(UnitFormatter.shared.formatTemp(tempF: t.feelsLikeF, unit: prefs.tempUnit))"
+                                    }
+                                    ScrubReadoutBar(
+                                        activeText: tempReadout,
+                                        placeholderText: "Touch & drag chart to inspect temp"
+                                    )
                                     Chart {
                                         ForEach(dayWeather, id: \.epochMs) { h in
                                             let dt = Date(timeIntervalSince1970: Double(h.epochMs) / 1000.0)
@@ -242,11 +276,32 @@ struct SpotDetailView: View {
                                             .foregroundStyle(.blue)
                                             .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                                         }
+                                        if let sel = scrubbedTemp {
+                                            let sdt = Date(timeIntervalSince1970: Double(sel.epochMs) / 1000.0)
+                                            let sa = UnitFormatter.shared.convertTemp(tempF: sel.tempF, unit: prefs.tempUnit)
+                                            let sf = UnitFormatter.shared.convertTemp(tempF: sel.feelsLikeF, unit: prefs.tempUnit)
+                                            RuleMark(x: .value("Inspect", sdt))
+                                                .foregroundStyle(Color.primary.opacity(0.45))
+                                                .lineStyle(StrokeStyle(lineWidth: 1.5))
+                                            PointMark(x: .value("Time", sdt), y: .value("Air", sa))
+                                                .foregroundStyle(.orange)
+                                            PointMark(x: .value("Time", sdt), y: .value("Feels", sf))
+                                                .foregroundStyle(.blue)
+                                        }
                                     }
+                                    .chartXSelection(value: $selectedTempDate)
                                     .frame(height: 120)
 
                                     Text("Hourly Rain Chance (%) & Rainfall")
                                         .font(.caption.bold())
+                                    let scrubbedRain = nearestByDate(dayWeather, target: selectedRainDate) { $0.epochMs }
+                                    let rainReadout = scrubbedRain.map { r in
+                                        "\(UnitFormatter.shared.formatLocalTime(epochMs: r.epochMs, timeZoneId: spot.timeZoneId)) • \(r.precipProbPct)% • \(UnitFormatter.shared.formatPrecip(inches: r.precipInches, heightUnit: prefs.heightUnit))/hr"
+                                    }
+                                    ScrubReadoutBar(
+                                        activeText: rainReadout,
+                                        placeholderText: "Touch & drag chart to inspect rain"
+                                    )
                                     Chart {
                                         ForEach(dayWeather, id: \.epochMs) { h in
                                             let dt = Date(timeIntervalSince1970: Double(h.epochMs) / 1000.0)
@@ -261,8 +316,17 @@ struct SpotDetailView: View {
                                             )
                                             .foregroundStyle(.indigo)
                                         }
+                                        if let sel = scrubbedRain {
+                                            let sdt = Date(timeIntervalSince1970: Double(sel.epochMs) / 1000.0)
+                                            RuleMark(x: .value("Inspect", sdt))
+                                                .foregroundStyle(Color.primary.opacity(0.45))
+                                                .lineStyle(StrokeStyle(lineWidth: 1.5))
+                                            PointMark(x: .value("Time", sdt), y: .value("Chance", Double(sel.precipProbPct)))
+                                                .foregroundStyle(.indigo)
+                                        }
                                     }
                                     .chartYScale(domain: 0...100)
+                                    .chartXSelection(value: $selectedRainDate)
                                     .frame(height: 115)
                                 }
                             }
@@ -273,19 +337,39 @@ struct SpotDetailView: View {
                     if let tides = snapshot.tides, dayTidePoints.count >= 2 {
                         GroupBox("Tides (\(tides.stationName))") {
                             VStack(alignment: .leading, spacing: 8) {
-                                Chart(dayTidePoints, id: \.epochMs) { pt in
-                                    AreaMark(
-                                        x: .value("Time", Date(timeIntervalSince1970: Double(pt.epochMs) / 1000.0)),
-                                        y: .value("Height", pt.heightFt)
-                                    )
-                                    .foregroundStyle(Color.blue.opacity(0.18))
-
-                                    LineMark(
-                                        x: .value("Time", Date(timeIntervalSince1970: Double(pt.epochMs) / 1000.0)),
-                                        y: .value("Height", pt.heightFt)
-                                    )
-                                    .foregroundStyle(.blue)
+                                let scrubbedTide = nearestByDate(dayTidePoints, target: selectedTideDate) { $0.epochMs }
+                                let tideReadout = scrubbedTide.map { t in
+                                    "\(UnitFormatter.shared.formatLocalTime(epochMs: t.epochMs, timeZoneId: spot.timeZoneId)) • \(UnitFormatter.shared.formatHeight(feet: t.heightFt, unit: prefs.heightUnit, decimals: 1))"
                                 }
+                                ScrubReadoutBar(
+                                    activeText: tideReadout,
+                                    placeholderText: "Touch & drag curve to inspect tide"
+                                )
+                                Chart {
+                                    ForEach(dayTidePoints, id: \.epochMs) { pt in
+                                        let dt = Date(timeIntervalSince1970: Double(pt.epochMs) / 1000.0)
+                                        AreaMark(
+                                            x: .value("Time", dt),
+                                            y: .value("Height", pt.heightFt)
+                                        )
+                                        .foregroundStyle(Color.blue.opacity(0.18))
+
+                                        LineMark(
+                                            x: .value("Time", dt),
+                                            y: .value("Height", pt.heightFt)
+                                        )
+                                        .foregroundStyle(.blue)
+                                    }
+                                    if let sel = scrubbedTide {
+                                        let sdt = Date(timeIntervalSince1970: Double(sel.epochMs) / 1000.0)
+                                        RuleMark(x: .value("Inspect", sdt))
+                                            .foregroundStyle(Color.primary.opacity(0.45))
+                                            .lineStyle(StrokeStyle(lineWidth: 1.5))
+                                        PointMark(x: .value("Time", sdt), y: .value("Height", sel.heightFt))
+                                            .foregroundStyle(.blue)
+                                    }
+                                }
+                                .chartXSelection(value: $selectedTideDate)
                                 .frame(height: 160)
 
                                 ForEach(dayTideExtremes, id: \.epochMs) { ex in
@@ -446,18 +530,39 @@ struct SpotDetailView: View {
                                             .fontWeight(.semibold)
                                     }
                                 }
-                                let cfsHistory = river.history.compactMap { r -> (Date, Double)? in
+                                let cfsReadings = river.history.filter { $0.dischargeCfs != nil }
+                                let cfsHistory = cfsReadings.compactMap { r -> (Int64, Date, Double)? in
                                     guard let cfs = r.dischargeCfs else { return nil }
-                                    return (Date(timeIntervalSince1970: Double(r.epochMs) / 1000.0), cfs.doubleValue)
+                                    return (r.epochMs, Date(timeIntervalSince1970: Double(r.epochMs) / 1000.0), cfs.doubleValue)
                                 }
                                 if cfsHistory.count >= 2 {
-                                    Chart(cfsHistory, id: \.0) { item in
-                                        LineMark(
-                                            x: .value("Time", item.0),
-                                            y: .value("CFS", item.1)
-                                        )
-                                        .foregroundStyle(.teal)
+                                    let scrubbedRiver = nearestByDate(cfsReadings, target: selectedRiverDate) { $0.epochMs }
+                                    let riverReadout = scrubbedRiver.flatMap { r -> String? in
+                                        guard let cfs = r.dischargeCfs else { return nil }
+                                        return "\(UnitFormatter.shared.formatDayLabel(epochMs: r.epochMs, timeZoneId: spot.timeZoneId)) \(UnitFormatter.shared.formatLocalTime(epochMs: r.epochMs, timeZoneId: spot.timeZoneId)) • \(UnitFormatter.shared.formatCfs(cfs: cfs.doubleValue))"
                                     }
+                                    ScrubReadoutBar(
+                                        activeText: riverReadout,
+                                        placeholderText: "Touch & drag hydrograph to inspect flow"
+                                    )
+                                    Chart {
+                                        ForEach(cfsHistory, id: \.0) { item in
+                                            LineMark(
+                                                x: .value("Time", item.1),
+                                                y: .value("CFS", item.2)
+                                            )
+                                            .foregroundStyle(.teal)
+                                        }
+                                        if let sel = scrubbedRiver, let cfs = sel.dischargeCfs {
+                                            let sdt = Date(timeIntervalSince1970: Double(sel.epochMs) / 1000.0)
+                                            RuleMark(x: .value("Inspect", sdt))
+                                                .foregroundStyle(Color.primary.opacity(0.45))
+                                                .lineStyle(StrokeStyle(lineWidth: 1.5))
+                                            PointMark(x: .value("Time", sdt), y: .value("CFS", cfs.doubleValue))
+                                                .foregroundStyle(.teal)
+                                        }
+                                    }
+                                    .chartXSelection(value: $selectedRiverDate)
                                     .frame(height: 140)
                                 }
                             }
@@ -529,11 +634,24 @@ struct SpotDetailView: View {
                 SpotMapView(initialSpotId: spotId)
             }
         }
+        .onChange(of: uiState.selectedDayIndex) { _, _ in
+            selectedWindDate = nil
+            selectedTempDate = nil
+            selectedRainDate = nil
+            selectedTideDate = nil
+            selectedRiverDate = nil
+        }
         .task {
             for await state in holder.viewModel.uiState {
                 uiState = state
             }
         }
+    }
+
+    private func nearestByDate<T>(_ items: [T], target: Date?, epochMs: (T) -> Int64) -> T? {
+        guard let target else { return nil }
+        let targetMs = Int64(target.timeIntervalSince1970 * 1000.0)
+        return items.min { abs(epochMs($0) - targetMs) < abs(epochMs($1) - targetMs) }
     }
 
     private func dayBoundsEpochMs(dayIndex: Int, timeZoneId: String) -> (Int64, Int64) {
@@ -576,5 +694,34 @@ private struct AtmosphereTile: View {
         .padding(.vertical, 6)
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct ScrubReadoutBar: View {
+    let activeText: String?
+    let placeholderText: String
+
+    var body: some View {
+        Group {
+            if let activeText {
+                Text(activeText)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.teal.opacity(0.14))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+            } else {
+                Text(placeholderText)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.vertical, 3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(minHeight: 22)
     }
 }

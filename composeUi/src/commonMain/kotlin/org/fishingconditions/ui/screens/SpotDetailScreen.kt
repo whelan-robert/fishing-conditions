@@ -704,7 +704,8 @@ private fun WindAndWeatherCard(
                 windUnit = prefs.windUnit,
                 nowEpochMs = nowMs,
                 dayStartEpochMs = dayStartMs,
-                dayEndEpochMs = dayEndMs
+                dayEndEpochMs = dayEndMs,
+                timeZoneId = spot.timeZoneId
             )
             Spacer(Modifier.height(10.dp))
             HorizontalDivider()
@@ -828,7 +829,8 @@ private fun TemperatureAndRainCard(
             tempUnit = prefs.tempUnit,
             nowEpochMs = nowMs,
             dayStartEpochMs = dayStartMs,
-            dayEndEpochMs = dayEndMs
+            dayEndEpochMs = dayEndMs,
+            timeZoneId = spot.timeZoneId
         )
 
         Spacer(Modifier.height(14.dp))
@@ -843,7 +845,8 @@ private fun TemperatureAndRainCard(
             heightUnit = prefs.heightUnit,
             nowEpochMs = nowMs,
             dayStartEpochMs = dayStartMs,
-            dayEndEpochMs = dayEndMs
+            dayEndEpochMs = dayEndMs,
+            timeZoneId = spot.timeZoneId
         )
 
         Spacer(Modifier.height(12.dp))
@@ -1049,7 +1052,8 @@ private fun TideCard(
                 nowEpochMs = nowMs,
                 dayStartEpochMs = dayStartMs,
                 dayEndEpochMs = dayEndMs,
-                heightUnit = prefs.heightUnit
+                heightUnit = prefs.heightUnit,
+                timeZoneId = spot.timeZoneId
             )
         }
 
@@ -1348,7 +1352,9 @@ private fun RiverCard(
             RiverHydrographChart(
                 history = river.history,
                 minTargetCfs = spot.rules.minRiverCfs,
-                maxTargetCfs = spot.rules.maxRiverCfs
+                maxTargetCfs = spot.rules.maxRiverCfs,
+                heightUnit = prefs.heightUnit,
+                timeZoneId = spot.timeZoneId
             )
         }
     }

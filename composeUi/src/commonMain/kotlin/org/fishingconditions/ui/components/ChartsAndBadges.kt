@@ -2,6 +2,8 @@ package org.fishingconditions.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -17,8 +20,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,9 +42,15 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.fishingconditions.domain.engine.ChartScrubMath
 import org.fishingconditions.domain.model.ConditionRating
 import org.fishingconditions.domain.model.HeightUnit
 import org.fishingconditions.domain.model.HourlyWeatherPoint
@@ -47,6 +62,7 @@ import org.fishingconditions.domain.model.UnitFormatter
 import org.fishingconditions.domain.model.WindUnit
 import org.fishingconditions.ui.theme.MaritimeColors
 import org.fishingconditions.ui.theme.ratingColors
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -165,6 +181,135 @@ private fun DrawScope.drawHorizontalGridlines(gridColor: Color) {
 }
 
 @Composable
+private fun Modifier.chartScrubPointer(
+    key: Any?,
+    currentScrubFraction: Float?,
+    onScrubFractionChange: (Float?) -> Unit
+): Modifier {
+    val latestOnChange by rememberUpdatedState(onScrubFractionChange)
+    val latestFraction by rememberUpdatedState(currentScrubFraction)
+    return this
+        .pointerInput(key) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    when (event.type) {
+                        PointerEventType.Move -> {
+                            val change = event.changes.firstOrNull()
+                            if (change != null && change.type == PointerType.Mouse && size.width > 0) {
+                                latestOnChange((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+                            }
+                        }
+                        PointerEventType.Exit -> latestOnChange(null)
+                    }
+                }
+            }
+        }
+        .pointerInput(key) {
+            detectHorizontalDragGestures(
+                onDragStart = { offset ->
+                    if (size.width > 0) {
+                        latestOnChange((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
+                    }
+                },
+                onHorizontalDrag = { change, _ ->
+                    change.consume()
+                    if (size.width > 0) {
+                        latestOnChange((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+                    }
+                },
+                onDragEnd = { latestOnChange(null) },
+                onDragCancel = { latestOnChange(null) }
+            )
+        }
+        .pointerInput(key) {
+            detectTapGestures(
+                onTap = { offset ->
+                    if (size.width > 0) {
+                        val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        val existing = latestFraction
+                        if (existing != null && abs(existing - frac) < 0.04f) {
+                            latestOnChange(null)
+                        } else {
+                            latestOnChange(frac)
+                        }
+                    }
+                }
+            )
+        }
+}
+
+private fun DrawScope.drawScrubCrosshair(
+    x: Float,
+    markerYs: List<Pair<Float, Color>>,
+    crosshairColor: Color
+) {
+    drawLine(
+        color = crosshairColor,
+        start = Offset(x, 0f),
+        end = Offset(x, size.height),
+        strokeWidth = 2.5f
+    )
+    markerYs.forEach { (y, color) ->
+        drawCircle(color = Color.White, radius = 8f, center = Offset(x, y))
+        drawCircle(color = color, radius = 5f, center = Offset(x, y))
+    }
+}
+
+@Composable
+private fun ChartScrubHeader(
+    scrubText: String?,
+    defaultLeft: String,
+    defaultRight: String
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 24.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        if (scrubText != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = scrubText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = defaultLeft,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = defaultRight,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun TideCurveChart(
     points: List<TidePoint>,
     extremes: List<TideExtreme>,
@@ -172,6 +317,7 @@ fun TideCurveChart(
     dayStartEpochMs: Long,
     dayEndEpochMs: Long,
     heightUnit: HeightUnit,
+    timeZoneId: String = "America/Los_Angeles",
     modifier: Modifier = Modifier
 ) {
     if (points.size < 2) return
@@ -182,13 +328,28 @@ fun TideCurveChart(
     val rangeH = (maxH - minH).coerceAtLeast(1.0)
     val spanMs = (dayEndEpochMs - dayStartEpochMs).coerceAtLeast(1L)
 
+    var scrubFraction by remember(dayStartEpochMs, points) { mutableStateOf<Float?>(null) }
+    val scrubbed = scrubFraction?.let {
+        ChartScrubMath.findNearestByEpoch(points, it, dayStartEpochMs, dayEndEpochMs) { p -> p.epochMs }
+    }
+    val scrubText = scrubbed?.let { pt ->
+        "${UnitFormatter.formatLocalTime(pt.epochMs, timeZoneId)} • ${UnitFormatter.formatHeight(pt.heightFt, heightUnit)}"
+    }
+
     val lineColor = MaritimeColors.TideBlue
     val zeroLineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+    val crosshairColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val nowColor = MaritimeColors.WarningCoral
     val chartHeight = 160.dp
 
     Column(modifier = modifier.fillMaxWidth()) {
+        ChartScrubHeader(
+            scrubText = scrubText,
+            defaultLeft = "Drag or hover to inspect",
+            defaultRight = "MLLW"
+        )
+        Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -206,6 +367,7 @@ fun TideCurveChart(
                         .fillMaxWidth()
                         .height(chartHeight)
                         .padding(vertical = 4.dp)
+                        .chartScrubPointer(dayStartEpochMs to points.size, scrubFraction) { scrubFraction = it }
                 ) {
                     val w = size.width
                     val h = size.height
@@ -275,6 +437,14 @@ fun TideCurveChart(
                             pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
                         )
                     }
+
+                    scrubbed?.let { pt ->
+                        drawScrubCrosshair(
+                            x = xFor(pt.epochMs),
+                            markerYs = listOf(yFor(pt.heightFt) to lineColor),
+                            crosshairColor = crosshairColor
+                        )
+                    }
                 }
                 HourlyAxisLabels()
             }
@@ -287,9 +457,12 @@ fun RiverHydrographChart(
     history: List<RiverReading>,
     minTargetCfs: Double?,
     maxTargetCfs: Double?,
+    heightUnit: HeightUnit = HeightUnit.FEET,
+    timeZoneId: String = "America/Los_Angeles",
     modifier: Modifier = Modifier
 ) {
-    val cfsPoints = history.mapNotNull { r -> r.dischargeCfs?.let { r.epochMs to it } }
+    val cfsReadings = history.filter { it.dischargeCfs != null }
+    val cfsPoints = cfsReadings.map { it.epochMs to it.dischargeCfs!! }
     if (cfsPoints.size < 2) return
 
     val minEpoch = cfsPoints.first().first
@@ -303,28 +476,48 @@ fun RiverHydrographChart(
     val chartMid = (chartMin + chartMax) / 2.0
     val range = (chartMax - chartMin).coerceAtLeast(1.0)
 
+    var scrubFraction by remember(history) { mutableStateOf<Float?>(null) }
+    val scrubbed = scrubFraction?.let {
+        ChartScrubMath.findNearestByEpoch(cfsReadings, it, minEpoch, maxEpoch) { r -> r.epochMs }
+    }
+    val scrubText = scrubbed?.let { r ->
+        val dayTime = "${UnitFormatter.formatDayLabel(r.epochMs, timeZoneId)} ${UnitFormatter.formatLocalTime(r.epochMs, timeZoneId)}"
+        val flow = UnitFormatter.formatCfs(r.dischargeCfs!!)
+        val gage = r.gageHeightFt?.let { " • ${UnitFormatter.formatHeight(it, heightUnit, decimals = 2)}" }.orEmpty()
+        "$dayTime • $flow$gage"
+    }
+
     val lineColor = MaritimeColors.RiverTeal
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+    val crosshairColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val chartHeight = 140.dp
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        ChartYAxisLabels(
-            top = "${chartMax.roundToInt()}",
-            mid = "${chartMid.roundToInt()}",
-            bottom = "${chartMin.roundToInt()}",
-            height = chartHeight
+    Column(modifier = modifier.fillMaxWidth()) {
+        ChartScrubHeader(
+            scrubText = scrubText,
+            defaultLeft = "Drag or hover to inspect",
+            defaultRight = "CFS"
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(chartHeight)
-                    .padding(vertical = 4.dp)
-            ) {
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            ChartYAxisLabels(
+                top = "${chartMax.roundToInt()}",
+                mid = "${chartMid.roundToInt()}",
+                bottom = "${chartMin.roundToInt()}",
+                height = chartHeight
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(chartHeight)
+                        .padding(vertical = 4.dp)
+                        .chartScrubPointer(history.size to minEpoch, scrubFraction) { scrubFraction = it }
+                ) {
                 val w = size.width
                 val h = size.height
 
@@ -379,6 +572,14 @@ fun RiverHydrographChart(
                 val last = coords.last()
                 drawCircle(color = lineColor, radius = 7f, center = last)
                 drawCircle(color = Color.White, radius = 3f, center = last)
+
+                scrubbed?.let { pt ->
+                    drawScrubCrosshair(
+                        x = xFor(pt.epochMs),
+                        markerYs = listOf(yFor(pt.dischargeCfs!!) to lineColor),
+                        crosshairColor = crosshairColor
+                    )
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -393,6 +594,7 @@ fun RiverHydrographChart(
                 }
             }
         }
+    }
     }
 }
 
@@ -419,6 +621,7 @@ fun TemperatureHourlyChart(
     nowEpochMs: Long,
     dayStartEpochMs: Long,
     dayEndEpochMs: Long,
+    timeZoneId: String = "America/Los_Angeles",
     modifier: Modifier = Modifier
 ) {
     if (hours.size < 2) return
@@ -434,31 +637,29 @@ fun TemperatureHourlyChart(
     val range = (axisMax - axisMin).coerceAtLeast(1.0)
     val spanMs = (dayEndEpochMs - dayStartEpochMs).coerceAtLeast(1L)
 
+    var scrubFraction by remember(dayStartEpochMs, hours) { mutableStateOf<Float?>(null) }
+    val scrubbed = scrubFraction?.let {
+        ChartScrubMath.findNearestByEpoch(hours, it, dayStartEpochMs, dayEndEpochMs) { h -> h.epochMs }
+    }
+    val scrubText = scrubbed?.let { pt ->
+        "${UnitFormatter.formatLocalTime(pt.epochMs, timeZoneId)} • Air ${UnitFormatter.formatTemp(pt.tempF, tempUnit)} • Feels ${UnitFormatter.formatTemp(pt.feelsLikeF, tempUnit)}"
+    }
+
     val highF = hours.maxOf { it.tempF }
     val lowF = hours.minOf { it.tempF }
     val airColor = MaritimeColors.FairAmber
     val feelsColor = MaritimeColors.TideBlue
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+    val crosshairColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val nowColor = MaritimeColors.WarningCoral
     val chartHeight = 120.dp
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "High ${UnitFormatter.formatTemp(highF, tempUnit)} • Low ${UnitFormatter.formatTemp(lowF, tempUnit)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "— Air   -- Feels like",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        ChartScrubHeader(
+            scrubText = scrubText,
+            defaultLeft = "High ${UnitFormatter.formatTemp(highF, tempUnit)} • Low ${UnitFormatter.formatTemp(lowF, tempUnit)}",
+            defaultRight = "— Air   -- Feels like"
+        )
         Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -477,6 +678,7 @@ fun TemperatureHourlyChart(
                         .fillMaxWidth()
                         .height(chartHeight)
                         .padding(vertical = 4.dp)
+                        .chartScrubPointer(dayStartEpochMs to hours.size, scrubFraction) { scrubFraction = it }
                 ) {
                     val w = size.width
                     val h = size.height
@@ -527,6 +729,16 @@ fun TemperatureHourlyChart(
                             pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
                         )
                     }
+
+                    scrubbed?.let { pt ->
+                        val airDisp = UnitFormatter.convertTemp(pt.tempF, tempUnit)
+                        val feelsDisp = UnitFormatter.convertTemp(pt.feelsLikeF, tempUnit)
+                        drawScrubCrosshair(
+                            x = xFor(pt.epochMs),
+                            markerYs = listOf(yFor(airDisp) to airColor, yFor(feelsDisp) to feelsColor),
+                            crosshairColor = crosshairColor
+                        )
+                    }
                 }
                 HourlyAxisLabels()
             }
@@ -541,6 +753,7 @@ fun RainHourlyChart(
     nowEpochMs: Long,
     dayStartEpochMs: Long,
     dayEndEpochMs: Long,
+    timeZoneId: String = "America/Los_Angeles",
     modifier: Modifier = Modifier
 ) {
     if (hours.size < 2) return
@@ -549,6 +762,14 @@ fun RainHourlyChart(
     val peakProb = hours.maxOf { it.precipProbPct }
     val peakRainIn = max(0.20, hours.maxOf { it.precipInches })
     val totalRainIn = hours.sumOf { it.precipInches }
+
+    var scrubFraction by remember(dayStartEpochMs, hours) { mutableStateOf<Float?>(null) }
+    val scrubbed = scrubFraction?.let {
+        ChartScrubMath.findNearestByEpoch(hours, it, dayStartEpochMs, dayEndEpochMs) { h -> h.epochMs }
+    }
+    val scrubText = scrubbed?.let { pt ->
+        "${UnitFormatter.formatLocalTime(pt.epochMs, timeZoneId)} • ${pt.precipProbPct}% chance • ${UnitFormatter.formatPrecip(pt.precipInches, heightUnit)}/hr"
+    }
 
     val rightTopLabel = if (heightUnit == HeightUnit.FEET) {
         "${UnitFormatter.formatDecimal(peakRainIn, 2)}\""
@@ -566,25 +787,15 @@ fun RainHourlyChart(
     val barColor = Color(0xFF38BDF8)
     val nowColor = MaritimeColors.WarningCoral
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+    val crosshairColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val chartHeight = 115.dp
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Peak $peakProb% • Total ${UnitFormatter.formatPrecip(totalRainIn, heightUnit)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "— Chance   ▌ Rain/hr",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        ChartScrubHeader(
+            scrubText = scrubText,
+            defaultLeft = "Peak $peakProb% • Total ${UnitFormatter.formatPrecip(totalRainIn, heightUnit)}",
+            defaultRight = "— Chance   ▌ Rain/hr"
+        )
         Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -604,6 +815,7 @@ fun RainHourlyChart(
                         .fillMaxWidth()
                         .height(chartHeight)
                         .padding(vertical = 4.dp)
+                        .chartScrubPointer(dayStartEpochMs to hours.size, scrubFraction) { scrubFraction = it }
                 ) {
                     val w = size.width
                     val h = size.height
@@ -650,6 +862,14 @@ fun RainHourlyChart(
                             pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
                         )
                     }
+
+                    scrubbed?.let { pt ->
+                        drawScrubCrosshair(
+                            x = xFor(pt.epochMs),
+                            markerYs = listOf(yProb(pt.precipProbPct) to probColor),
+                            crosshairColor = crosshairColor
+                        )
+                    }
                 }
                 HourlyAxisLabels()
             }
@@ -672,6 +892,7 @@ fun WindHourlyChart(
     nowEpochMs: Long,
     dayStartEpochMs: Long,
     dayEndEpochMs: Long,
+    timeZoneId: String = "America/Los_Angeles",
     modifier: Modifier = Modifier
 ) {
     if (hours.size < 2) return
@@ -684,30 +905,28 @@ fun WindHourlyChart(
     val axisMid = axisMax / 2.0
     val spanMs = (dayEndEpochMs - dayStartEpochMs).coerceAtLeast(1L)
 
+    var scrubFraction by remember(dayStartEpochMs, hours) { mutableStateOf<Float?>(null) }
+    val scrubbed = scrubFraction?.let {
+        ChartScrubMath.findNearestByEpoch(hours, it, dayStartEpochMs, dayEndEpochMs) { h -> h.epochMs }
+    }
+    val scrubText = scrubbed?.let { pt ->
+        "${UnitFormatter.formatLocalTime(pt.epochMs, timeZoneId)} • Wind ${UnitFormatter.formatWind(pt.windKnots, windUnit)} (G ${UnitFormatter.formatWind(pt.windGustKnots, windUnit)}) ${UnitFormatter.compassCardinal(pt.windDirectionDeg)}"
+    }
+
     val windColor = MaritimeColors.MarineTeal
     val gustColor = MaritimeColors.FairAmber
     val limitColor = MaritimeColors.PoorRed.copy(alpha = 0.65f)
     val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+    val crosshairColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val nowColor = MaritimeColors.WarningCoral
     val chartHeight = 110.dp
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Limit ${UnitFormatter.formatWind(maxWindKnots, windUnit)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "— Wind   -- Gusts",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        ChartScrubHeader(
+            scrubText = scrubText,
+            defaultLeft = "Limit ${UnitFormatter.formatWind(maxWindKnots, windUnit)}",
+            defaultRight = "— Wind   -- Gusts"
+        )
         Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -726,6 +945,7 @@ fun WindHourlyChart(
                         .fillMaxWidth()
                         .height(chartHeight)
                         .padding(vertical = 4.dp)
+                        .chartScrubPointer(dayStartEpochMs to hours.size, scrubFraction) { scrubFraction = it }
                 ) {
                     val w = size.width
                     val h = size.height
@@ -783,6 +1003,16 @@ fun WindHourlyChart(
                             end = Offset(nx, h),
                             strokeWidth = 2.5f,
                             pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+                        )
+                    }
+
+                    scrubbed?.let { pt ->
+                        val windVal = UnitFormatter.convertWind(pt.windKnots, windUnit)
+                        val gustVal = UnitFormatter.convertWind(pt.windGustKnots, windUnit)
+                        drawScrubCrosshair(
+                            x = xFor(pt.epochMs),
+                            markerYs = listOf(yFor(windVal) to windColor, yFor(gustVal) to gustColor),
+                            crosshairColor = crosshairColor
                         )
                     }
                 }

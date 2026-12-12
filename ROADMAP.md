@@ -26,7 +26,7 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 - [x] **Local Backup & Cross-Device Sync:** Export/import spots, Favorites, rules, and unit preferences via `.json` — [#3](https://github.com/whelan-robert/fishing-conditions/issues/3)
 - [x] **Drop-a-Pin Custom Spot Creation:** Long-press (mobile) or right-click (desktop) on the map with auto-paired nearest NOAA tide/current or USGS gauge — [#4](https://github.com/whelan-robert/fishing-conditions/issues/4)
 - [x] **NOAA NDBC Buoy Observations:** Supplement Open-Meteo marine models with live measured wave height, dominant period, wind gusts, and SST — [#5](https://github.com/whelan-robert/fishing-conditions/issues/5)
-- [ ] **Interactive Chart Scrubbing:** Touch-drag and mouse-hover crosshairs/tooltips on Wind, Temperature, Rain, Tide Curve, and River Hydrograph charts — [#6](https://github.com/whelan-robert/fishing-conditions/issues/6)
+- [x] **Interactive Chart Scrubbing:** Touch-drag and mouse-hover crosshairs/tooltips on Wind, Temperature, Rain, Tide Curve, and River Hydrograph charts — [#6](https://github.com/whelan-robert/fishing-conditions/issues/6)
 - [ ] **Local On-Device Condition Alerts:** Background notifications (`WorkManager` / `BGAppRefreshTask`) when Favorites hit a daylight `GO` window or NWS/flood advisories trigger — [#7](https://github.com/whelan-robert/fishing-conditions/issues/7)
 
 ## P2 — Cross-Platform UX & Data Expansion
