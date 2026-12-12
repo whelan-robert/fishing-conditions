@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -252,7 +253,12 @@ fun StationDiscoveryScreen(
                                 DiscoveredStationRow(
                                     item = item,
                                     isImporting = state.importingStationId == item.station.stationId,
-                                    onImport = { viewModel.importStation(item.station) }
+                                    onImport = { viewModel.importStation(item.station) },
+                                    onFavoriteExisting = {
+                                        item.savedSpotId?.let { spotId ->
+                                            viewModel.addSavedToFavorites(spotId, item.station.name)
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -266,7 +272,12 @@ fun StationDiscoveryScreen(
                                 DiscoveredStationRow(
                                     item = item,
                                     isImporting = state.importingStationId == item.station.stationId,
-                                    onImport = { viewModel.importStation(item.station) }
+                                    onImport = { viewModel.importStation(item.station) },
+                                    onFavoriteExisting = {
+                                        item.savedSpotId?.let { spotId ->
+                                            viewModel.addSavedToFavorites(spotId, item.station.name)
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -281,7 +292,8 @@ fun StationDiscoveryScreen(
 private fun DiscoveredStationRow(
     item: DiscoveredStationItem,
     isImporting: Boolean,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    onFavoriteExisting: () -> Unit
 ) {
     val st = item.station
     Card(
@@ -320,7 +332,7 @@ private fun DiscoveredStationRow(
                 )
             }
 
-            if (item.isAlreadySaved) {
+            if (item.isAlreadySaved && item.isFavorite) {
                 Surface(
                     color = MaritimeColors.GoodGreenContainer,
                     shape = RoundedCornerShape(999.dp)
@@ -337,12 +349,22 @@ private fun DiscoveredStationRow(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Saved",
+                            text = "Favorite",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaritimeColors.GoodGreen,
                             fontWeight = FontWeight.Bold
                         )
                     }
+                }
+            } else if (item.isAlreadySaved) {
+                FilledTonalButton(onClick = onFavoriteExisting) {
+                    Icon(
+                        imageVector = Icons.Rounded.StarBorder,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Favorite")
                 }
             } else {
                 FilledTonalButton(

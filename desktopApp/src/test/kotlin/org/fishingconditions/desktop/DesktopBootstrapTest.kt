@@ -112,4 +112,78 @@ class DesktopBootstrapTest {
         assertEquals(1, replaceResult.removedCount)
         assertEquals(null, repository.getSpot("local_only_spot"))
     }
+
+    @Test
+    fun reloadingEnsureSeededNeverResurrectsDeletedSpotsOrOverwritesUnstarredFavorites() = runBlocking {
+        val koinApp = startKoin {
+            modules(platformModule(), sharedModule)
+        }
+        val repository = koinApp.koin.get<FishingRepository>()
+        repository.ensureSeeded()
+
+        val initialSpots = repository.observeSpotsWithCache().first { it.isNotEmpty() }
+        val starterFavIds = initialSpots.filter { it.spot.isFavorite }.map { it.spot.id }
+        assertTrue(starterFavIds.isNotEmpty())
+
+        // Unstar every favorite and delete a default spot
+        starterFavIds.forEach { id -> repository.setFavorite(id, false) }
+        val deletedDefaultId = starterFavIds.first()
+        repository.deleteSpot(deletedDefaultId)
+
+        // Reloading / restarting app calls ensureSeeded() again
+        repository.ensureSeeded()
+
+        val afterReload = repository.observeSpotsWithCache().first()
+        assertEquals(0, afterReload.count { it.spot.isFavorite })
+        assertEquals(null, repository.getSpot(deletedDefaultId))
+    }
+
+    @Test
+    fun ensureSeededAfterReplaceAllBackupDoesNotReinjectDefaultSpots() = runBlocking {
+        val koinApp = startKoin {
+            modules(platformModule(), sharedModule)
+        }
+        val repository = koinApp.koin.get<FishingRepository>()
+        repository.ensureSeeded()
+
+        val minimalSpot = FishingSpot(
+            id = "custom-only",
+            name = "Custom Boathouse",
+            region = "Puget Sound",
+            waterType = WaterType.SALTWATER_INSHORE,
+            latitude = 47.31,
+            longitude = -122.51,
+            timeZoneId = "America/Los_Angeles",
+            noaaTideStationId = "9446375",
+            isFavorite = true
+        )
+        repository.saveSpot(minimalSpot)
+        val minimalBackupJson = """
+            {
+              "schemaVersion": 1,
+              "exportedAtEpochMs": 1797050000000,
+              "preferences": {"windUnit":"KNOTS","tempUnit":"FAHRENHEIT","heightUnit":"FEET","pressureUnit":"INHG"},
+              "spots": [
+                {
+                  "id": "custom-only",
+                  "name": "Custom Boathouse",
+                  "region": "Puget Sound",
+                  "waterType": "SALTWATER_INSHORE",
+                  "latitude": 47.31,
+                  "longitude": -122.51,
+                  "timeZoneId": "America/Los_Angeles",
+                  "noaaTideStationId": "9446375",
+                  "isFavorite": true
+                }
+              ]
+            }
+        """.trimIndent()
+
+        repository.importBackupJson(minimalBackupJson, BackupImportMode.REPLACE_ALL).getOrThrow()
+        repository.ensureSeeded()
+
+        val remaining = repository.observeSpotsWithCache().first()
+        assertEquals(listOf("custom-only"), remaining.map { it.spot.id })
+        assertTrue(remaining.single().spot.isFavorite)
+    }
 }

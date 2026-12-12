@@ -14,7 +14,9 @@ import kotlinx.coroutines.launch
 
 data class DiscoveredStationItem(
     val station: DiscoveredStation,
-    val isAlreadySaved: Boolean
+    val isAlreadySaved: Boolean,
+    val isFavorite: Boolean = false,
+    val savedSpotId: String? = null
 )
 
 data class StationDiscoveryUiState(
@@ -66,10 +68,7 @@ class StationDiscoveryViewModel(
                 val error = args[6] as String?
                 val banner = args[7] as String?
 
-                val savedIds = savedSpots.map { it.spot.id }.toSet()
-                val savedTideIds = savedSpots.mapNotNull { it.spot.noaaTideStationId }.toSet()
-                val savedCurrentIds = savedSpots.mapNotNull { it.spot.noaaCurrentStationId }.toSet()
-                val savedUsgsIds = savedSpots.mapNotNull { it.spot.usgsSiteId }.toSet()
+                val savedById = savedSpots.associateBy { it.spot.id }
 
                 val q = query.trim()
                 val filtered = if (q.isEmpty()) {
@@ -83,17 +82,14 @@ class StationDiscoveryViewModel(
                 }
 
                 val items = filtered.map { st ->
-                    val alreadySaved = when (st.source) {
-                        DiscoverySource.NOAA_TIDES_WA ->
-                            "noaa-tide-${st.stationId}" in savedIds || st.stationId in savedTideIds
-                        DiscoverySource.NOAA_CURRENTS_WA ->
-                            "noaa-curr-${st.stationId}" in savedIds || st.stationId in savedCurrentIds
-                        DiscoverySource.USGS_RIVERS_WA, DiscoverySource.USGS_RIVERS_ID ->
-                            "usgs-${st.stationId}" in savedIds || st.stationId in savedUsgsIds
-                        DiscoverySource.CHS_TIDES_BC ->
-                            "chs-tide-${st.stationId.removePrefix("CHS:")}" in savedIds || st.stationId in savedTideIds
-                    }
-                    DiscoveredStationItem(station = st, isAlreadySaved = alreadySaved)
+                    val canonicalId = FishingRepository.discoveredSpotId(st)
+                    val existing = savedById[canonicalId]
+                    DiscoveredStationItem(
+                        station = st,
+                        isAlreadySaved = existing != null,
+                        isFavorite = existing?.spot?.isFavorite == true,
+                        savedSpotId = existing?.spot?.id
+                    )
                 }
 
                 StationDiscoveryUiState(
@@ -140,6 +136,18 @@ class StationDiscoveryViewModel(
                 errorMessage.value = err.message ?: "Failed to import ${station.name}"
             }
             importingStationId.value = null
+        }
+    }
+
+    fun addSavedToFavorites(spotId: String, stationName: String) {
+        viewModelScope.launch {
+            runCatching {
+                repository.setFavorite(spotId, true)
+            }.onSuccess {
+                statusBanner.value = "Added $stationName to Favorites"
+            }.onFailure { err ->
+                errorMessage.value = err.message ?: "Failed to favorite $stationName"
+            }
         }
     }
 

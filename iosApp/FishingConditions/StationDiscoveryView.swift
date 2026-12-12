@@ -78,29 +78,16 @@ struct StationDiscoveryView: View {
                 List {
                     Section("Showing \(uiState.items.count) of \(uiState.totalLoadedCount) stations") {
                         ForEach(uiState.items, id: \.station.stationId) { item in
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.station.name)
-                                        .font(.headline)
-                                    Text("\(item.station.region) • \(item.station.subtitle)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                            StationDiscoveryRow(
+                                item: item,
+                                isImporting: uiState.importingStationId == item.station.stationId,
+                                onImport: {
+                                    holder.viewModel.importStation(station: item.station)
+                                },
+                                onFavoriteExisting: { savedId in
+                                    holder.viewModel.addSavedToFavorites(spotId: savedId, stationName: item.station.name)
                                 }
-                                Spacer()
-                                if item.isAlreadySaved {
-                                    Label("Saved", systemImage: "checkmark.circle.fill")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(.green)
-                                } else if uiState.importingStationId == item.station.stationId {
-                                    ProgressView()
-                                } else {
-                                    Button("Add") {
-                                        holder.viewModel.importStation(station: item.station)
-                                    }
-                                    .buttonStyle(.bordered)
-                                }
-                            }
-                            .padding(.vertical, 2)
+                            )
                         }
                     }
                 }
@@ -132,6 +119,49 @@ struct StationDiscoveryView: View {
             for await state in holder.viewModel.uiState {
                 uiState = state
             }
+        }
+    }
+}
+
+private struct StationDiscoveryRow: View {
+    let item: DiscoveredStationItem
+    let isImporting: Bool
+    let onImport: () -> Void
+    let onFavoriteExisting: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.station.name)
+                    .font(.headline)
+                Text("\(item.station.region) • \(item.station.subtitle)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            actionView
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private var actionView: some View {
+        if item.isAlreadySaved && item.isFavorite {
+            Label("Favorite", systemImage: "checkmark.circle.fill")
+                .font(.caption.bold())
+                .foregroundStyle(.green)
+        } else if item.isAlreadySaved, let savedId = item.savedSpotId {
+            Button {
+                onFavoriteExisting(savedId)
+            } label: {
+                Label("Favorite", systemImage: "star")
+            }
+            .buttonStyle(.bordered)
+        } else if isImporting {
+            ProgressView()
+        } else {
+            Button("Add", action: onImport)
+                .buttonStyle(.bordered)
         }
     }
 }

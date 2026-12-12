@@ -71,13 +71,11 @@ class FishingRepository(
     private val discoveryCache = mutableMapOf<DiscoverySource, List<DiscoveredStation>>()
 
     suspend fun ensureSeeded() {
-        spotDao.insertMissing(SeedSpots.defaults.map { it.toEntity(json) })
-        if (spotDao.favoriteCount() == 0) {
-            SeedSpots.defaults.filter { it.isFavorite }.forEach { starter ->
-                spotDao.setFavorite(starter.id, true)
-            }
+        val existingPreferences = preferencesDao.get()
+        if (spotDao.count() == 0 && existingPreferences == null) {
+            spotDao.insertMissing(SeedSpots.defaults.map { it.toEntity(json) })
         }
-        if (preferencesDao.get() == null) {
+        if (existingPreferences == null) {
             preferencesDao.upsert(UserPreferences().toEntity())
         }
     }
@@ -258,12 +256,7 @@ class FishingRepository(
         station: DiscoveredStation,
         addToFavorites: Boolean = true
     ): FishingSpot {
-        val spotId = when (station.source) {
-            DiscoverySource.NOAA_TIDES_WA -> "noaa-tide-${station.stationId}"
-            DiscoverySource.NOAA_CURRENTS_WA -> "noaa-curr-${station.stationId}"
-            DiscoverySource.USGS_RIVERS_WA, DiscoverySource.USGS_RIVERS_ID -> "usgs-${station.stationId}"
-            DiscoverySource.CHS_TIDES_BC -> "chs-tide-${station.stationId.removePrefix(ChsIwlsClient.PREFIX)}"
-        }
+        val spotId = discoveredSpotId(station)
         val rules = when (station.waterType) {
             WaterType.SALTWATER_INSHORE -> SpotRules(
                 maxWindKnots = 14.0,
@@ -715,5 +708,12 @@ class FishingRepository(
         private const val ALERT_DEDUP_WINDOW_MS = 7L * 24 * 60 * 60_000L
         private const val FORECAST_DAYS = 10
         private const val CURRENT_WEATHER_SCHEMA_VERSION = 3
+
+        fun discoveredSpotId(station: DiscoveredStation): String = when (station.source) {
+            DiscoverySource.NOAA_TIDES_WA -> "noaa-tide-${station.stationId}"
+            DiscoverySource.NOAA_CURRENTS_WA -> "noaa-curr-${station.stationId}"
+            DiscoverySource.USGS_RIVERS_WA, DiscoverySource.USGS_RIVERS_ID -> "usgs-${station.stationId}"
+            DiscoverySource.CHS_TIDES_BC -> "chs-tide-${station.stationId.removePrefix(ChsIwlsClient.PREFIX)}"
+        }
     }
 }
