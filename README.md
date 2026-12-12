@@ -76,6 +76,10 @@ open FishingConditions.xcodeproj
 - [National Weather Service](https://www.weather.gov/documentation/services-web-api) (Marine & weather alerts)
 - [OpenStreetMap](https://www.openstreetmap.org/) contributors (Slippy tiles & OSMDroid maps) / Apple MapKit (iOS)
 
+## Roadmap & Backlog
+
+Planned features and release milestones live in [ROADMAP.md](ROADMAP.md) and [GitHub Issues](https://github.com/whelan-robert/fishing-conditions/issues).
+
 ## License
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
