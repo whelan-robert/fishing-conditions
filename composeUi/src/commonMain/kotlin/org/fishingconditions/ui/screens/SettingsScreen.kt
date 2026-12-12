@@ -134,6 +134,26 @@ fun SettingsScreen(
                         )
                     }
                 }
+
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Marine & Weather Safety Notice",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Forecasts, tides, currents, river flows, and Go/No-Go ratings are informational aids only—not a substitute for official USCG/NOAA navigation charts, marine weather broadcasts, or sound on-water judgment. Privacy Policy & Support: fishingconditions.org/privacy • fishingconditions.org/support",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }

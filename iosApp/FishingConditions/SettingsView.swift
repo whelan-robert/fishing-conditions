@@ -57,6 +57,18 @@ struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+
+            Section("Safety & Privacy") {
+                Text("Forecasts, tides, currents, river flows, and Go/No-Go ratings are informational aids only—always verify official USCG/NOAA charts and marine weather broadcasts before launching.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if let privacyUrl = URL(string: "https://fishingconditions.org/privacy") {
+                    Link("Privacy Policy (fishingconditions.org/privacy)", destination: privacyUrl)
+                }
+                if let supportUrl = URL(string: "https://fishingconditions.org/support") {
+                    Link("App Support & FAQ (fishingconditions.org/support)", destination: supportUrl)
+                }
+            }
         }
         .navigationTitle("Units & Storage")
         .toolbar {

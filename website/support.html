@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Support &amp; Safety Notice — Fishing Conditions</title>
+  <meta name="description" content="Support resources, troubleshooting guide, bug reporting, and marine/weather safety disclaimer for Fishing Conditions.">
+  <link rel="canonical" href="https://fishingconditions.org/support">
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
+  <link rel="apple-touch-icon" href="/assets/app-icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/assets/app-icon-192.png" alt="" width="40" height="40" class="brand-icon">
+        <span>
+          <strong>Fishing Conditions</strong>
+          <small>Support &amp; Safety</small>
+        </span>
+      </a>
+      <nav aria-label="Primary navigation" class="site-nav">
+        <a href="/">Home</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/support" aria-current="page">Support</a>
+        <a href="https://github.com/whelan-robert/fishing-conditions" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container faq-container">
+      <p class="eyebrow">Help &amp; Documentation</p>
+      <h1>App Support &amp; Safety Disclaimer</h1>
+      <p class="section-sub">
+        Need help configuring stations, refreshing forecasts, or reporting a bug? Use the resources below or open an issue on GitHub.
+      </p>
+
+      <div class="cta-row" style="margin-top: 1.5rem;">
+        <a class="btn btn-primary" href="https://github.com/whelan-robert/fishing-conditions/issues/new" target="_blank" rel="noopener noreferrer">Report an Issue on GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/whelan-robert/fishing-conditions/releases" target="_blank" rel="noopener noreferrer">Downloads &amp; Releases</a>
+      </div>
+
+      <article class="card" style="margin-top: 1rem;">
+        <div class="badge badge-caution">MARINE &amp; WEATHER SAFETY NOTICE</div>
+        <h3>Informational Decision Aid Only</h3>
+        <p>
+          Forecasts, tide/current predictions, Go/Caution/No-Go scores, and river hydrographs are provided strictly for informational trip planning. Always consult official USCG Notices to Mariners, NOAA nautical charts, VHF marine weather broadcasts, local river advisories, and on-water conditions before launching or navigating. Do not rely solely on this app for vessel safety or navigation.
+        </p>
+      </article>
+
+      <div class="faq-list" style="margin-top: 1.75rem;">
+        <details open>
+          <summary>How do I refresh weather, tides, or river flows?</summary>
+          <p>
+            Pull down on the Spots or Detail screen (mobile) or click the refresh button in the top bar. Cached snapshots stay readable offline whenever you lose service on the water or in canyon rivers.
+          </p>
+        </details>
+        <details>
+          <summary>Why do Cabo San Lucas tides work without cell signal?</summary>
+          <p>
+            Locations configured with harmonic keys (<code>cabo_san_lucas</code>, <code>san_jose_del_cabo</code>, <code>la_paz</code>) compute tide predictions completely on-device using astronomical harmonic constituents.
+          </p>
+        </details>
+        <details>
+          <summary>How do I add a new Puget Sound NOAA station or USGS river gauge?</summary>
+          <p>
+            Open the <strong>Discover</strong> tab (or the radar icon in the top bar), filter live NOAA Tide, NOAA Current, or USGS River directories, and tap <strong>Add</strong>. Saltwater stations automatically pair with the nearest tide/current reference station.
+          </p>
+        </details>
+        <details>
+          <summary>Where is my local database stored on macOS or Windows?</summary>
+          <p>
+            On macOS, local data lives in <code>~/Library/Application Support/FishingConditions/fishing_conditions.db</code>. On Windows, it lives in <code>%APPDATA%\FishingConditions\fishing_conditions.db</code>.
+          </p>
+        </details>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Fishing Conditions</strong>
+        <p class="footer-meta">
+          <a href="/">Home</a> • <a href="/privacy">Privacy Policy</a> • <a href="https://github.com/whelan-robert/fishing-conditions" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </p>
+      </div>
+      <p class="footer-meta">Open Source under Apache License 2.0</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Privacy Policy — Fishing Conditions</title>
+  <meta name="description" content="Privacy Policy for the Fishing Conditions Android, iOS, macOS, and Windows apps. 100% local on-device storage with zero accounts, ads, or analytics.">
+  <link rel="canonical" href="https://fishingconditions.org/privacy">
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
+  <link rel="apple-touch-icon" href="/assets/app-icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/assets/app-icon-192.png" alt="" width="40" height="40" class="brand-icon">
+        <span>
+          <strong>Fishing Conditions</strong>
+          <small>Privacy Policy</small>
+        </span>
+      </a>
+      <nav aria-label="Primary navigation" class="site-nav">
+        <a href="/">Home</a>
+        <a href="/privacy" aria-current="page">Privacy</a>
+        <a href="/support">Support</a>
+        <a href="https://github.com/whelan-robert/fishing-conditions" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="section">
+    <div class="container faq-container">
+      <p class="eyebrow">Effective Date: December 11, 2026</p>
+      <h1>Privacy Policy</h1>
+      <p class="section-sub">
+        Fishing Conditions (<code>org.fishingconditions.android</code>, <code>org.fishingconditions.ios</code>, and <code>org.fishingconditions.desktop</code>) is designed as a 100% local-first open-source application. We do not collect, store, sell, or share your personal data.
+      </p>
+
+      <div class="faq-list" style="margin-top: 2rem;">
+        <article class="card">
+          <h3>1. Local-Only On-Device Storage</h3>
+          <p>
+            All fishing spots, Favorites flags, personal wind/wave/river thresholds, unit preferences, and cached 10-day forecast snapshots are stored solely on your device in a local SQLite database via Room KMP. There is no user login, no cloud sync account, and no developer-operated backend server.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>2. No Analytics, Ads, or Tracking SDKs</h3>
+          <p>
+            The apps contain zero advertising SDKs, zero third-party behavioral analytics trackers, zero crash-reporting telemetry, and zero cross-app identifiers (IDFA / Advertising ID). This website (<code>fishingconditions.org</code>) serves static HTML/CSS/JS with no cookies or analytics scripts.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>3. Direct Public Data Requests</h3>
+          <p>
+            When you refresh forecasts, load map tiles, or browse live station directories, your device connects directly over HTTPS to public meteorological, oceanographic, hydrological, and mapping providers:
+          </p>
+          <ul class="check-list" style="margin-top: 0.75rem;">
+            <li><strong>Open-Meteo</strong> (weather &amp; marine forecast models by spot coordinates)</li>
+            <li><strong>NOAA CO-OPS</strong> (tide &amp; tidal current predictions and station lists)</li>
+            <li><strong>USGS Water Services</strong> (river gauge discharge, gauge height, and active site discovery)</li>
+            <li><strong>National Weather Service (api.weather.gov)</strong> (active alerts by coordinates)</li>
+            <li><strong>OpenStreetMap / Apple MapKit</strong> (map tiles &amp; iOS map rendering)</li>
+          </ul>
+          <p style="margin-top: 0.75rem;">
+            Only the coordinates or public station IDs of the fishing spots you refresh are sent directly to those public endpoints, subject to each provider's standard server access policies. Your device GPS location is not collected or transmitted.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>4. Deleting Your Data</h3>
+          <p>
+            You have complete control over your local database. Uninstalling the mobile app, clearing app storage in Android/iOS Settings, or deleting the desktop data folder (<code>~/Library/Application Support/FishingConditions</code> on macOS or <code>%APPDATA%\FishingConditions</code> on Windows) permanently removes all saved spots and cached forecasts.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>5. Contact &amp; Source Code</h3>
+          <p>
+            Fishing Conditions is open source under the Apache 2.0 License. You can inspect the full source code or reach out regarding privacy questions at <a href="/support">fishingconditions.org/support</a> or <a href="https://github.com/whelan-robert/fishing-conditions/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>.
+          </p>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Fishing Conditions</strong>
+        <p class="footer-meta">
+          <a href="/">Home</a> • <a href="/support">Support</a> • <a href="https://github.com/whelan-robert/fishing-conditions" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </p>
+      </div>
+      <p class="footer-meta">Copyright &copy; Fishing Conditions Contributors • Apache License 2.0</p>
+    </div>
+  </footer>
+</body>
+</html>
