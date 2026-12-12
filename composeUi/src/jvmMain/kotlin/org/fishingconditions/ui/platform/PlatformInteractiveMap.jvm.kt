@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import org.fishingconditions.domain.engine.SlippyTileMath
 import org.fishingconditions.domain.model.ConditionRating
+import org.fishingconditions.domain.model.DroppedPin
 import org.fishingconditions.domain.model.SpotWithConditions
 import org.fishingconditions.presentation.MapCameraTarget
 import org.fishingconditions.ui.theme.MaritimeColors
@@ -71,7 +73,9 @@ actual fun PlatformInteractiveMap(
     spots: List<SpotWithConditions>,
     focusedSpotId: String?,
     cameraTarget: MapCameraTarget?,
+    droppedPin: DroppedPin?,
     onSelectSpot: (String) -> Unit,
+    onDropPin: (Double, Double) -> Unit,
     modifier: Modifier
 ) {
     var centerLat by remember { mutableDoubleStateOf(47.7) }
@@ -96,6 +100,7 @@ actual fun PlatformInteractiveMap(
     }
     val currentSpots by rememberUpdatedState(orderedSpots)
     val currentOnSelectSpot by rememberUpdatedState(onSelectSpot)
+    val currentOnDropPin by rememberUpdatedState(onDropPin)
 
     BoxWithConstraints(
         modifier = modifier
@@ -151,6 +156,19 @@ actual fun PlatformInteractiveMap(
             return Offset(sx, sy)
         }
 
+        fun dropPinAtOffset(offset: Offset) {
+            val curWorld = SlippyTileMath.latLonToWorldPixel(centerLat, centerLon, zoom, TILE_SIZE_PX)
+            val targetWorldX = curWorld.x + (offset.x - widthPx / 2.0)
+            val targetWorldY = curWorld.y + (offset.y - heightPx / 2.0)
+            val latLon = SlippyTileMath.worldPixelToLatLon(
+                worldX = targetWorldX,
+                worldY = targetWorldY,
+                zoom = zoom,
+                tileSize = TILE_SIZE_PX
+            )
+            currentOnDropPin(latLon.latitude.coerceIn(-85.0, 85.0), latLon.longitude)
+        }
+
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -158,6 +176,15 @@ actual fun PlatformInteractiveMap(
                     val scrollY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
                     if (scrollY != 0f) {
                         zoom = (zoom - scrollY * 0.25).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                    }
+                }
+                .onPointerEvent(PointerEventType.Press) { event ->
+                    if (event.buttons.isSecondaryPressed) {
+                        val pos = event.changes.firstOrNull()?.position
+                        if (pos != null) {
+                            event.changes.forEach { it.consume() }
+                            dropPinAtOffset(pos)
+                        }
                     }
                 }
                 .pointerInput(widthPx, heightPx) {
@@ -175,31 +202,36 @@ actual fun PlatformInteractiveMap(
                     }
                 }
                 .pointerInput(widthPx, heightPx) {
-                    detectTapGestures { tapOffset ->
-                        val curWorld = SlippyTileMath.latLonToWorldPixel(centerLat, centerLon, zoom, TILE_SIZE_PX)
-                        val curWorldW = TILE_SIZE_PX * 2.0.pow(zoom)
-                        var hitId: String? = null
-                        var bestDist = Double.MAX_VALUE
-                        currentSpots.forEach { item ->
-                            val pt = SlippyTileMath.latLonToWorldPixel(
-                                item.spot.latitude,
-                                item.spot.longitude,
-                                zoom,
-                                TILE_SIZE_PX
-                            )
-                            var dx = pt.x - curWorld.x
-                            if (dx > curWorldW / 2.0) dx -= curWorldW
-                            if (dx < -curWorldW / 2.0) dx += curWorldW
-                            val sx = (widthPx / 2.0 + dx).toFloat()
-                            val sy = (heightPx / 2.0 + (pt.y - curWorld.y)).toFloat()
-                            val d = hypot((tapOffset.x - sx).toDouble(), (tapOffset.y - sy).toDouble())
-                            if (d <= tapRadiusPx && d <= bestDist) {
-                                bestDist = d
-                                hitId = item.spot.id
+                    detectTapGestures(
+                        onLongPress = { offset ->
+                            dropPinAtOffset(offset)
+                        },
+                        onTap = { tapOffset ->
+                            val curWorld = SlippyTileMath.latLonToWorldPixel(centerLat, centerLon, zoom, TILE_SIZE_PX)
+                            val curWorldW = TILE_SIZE_PX * 2.0.pow(zoom)
+                            var hitId: String? = null
+                            var bestDist = Double.MAX_VALUE
+                            currentSpots.forEach { item ->
+                                val pt = SlippyTileMath.latLonToWorldPixel(
+                                    item.spot.latitude,
+                                    item.spot.longitude,
+                                    zoom,
+                                    TILE_SIZE_PX
+                                )
+                                var dx = pt.x - curWorld.x
+                                if (dx > curWorldW / 2.0) dx -= curWorldW
+                                if (dx < -curWorldW / 2.0) dx += curWorldW
+                                val sx = (widthPx / 2.0 + dx).toFloat()
+                                val sy = (heightPx / 2.0 + (pt.y - curWorld.y)).toFloat()
+                                val d = hypot((tapOffset.x - sx).toDouble(), (tapOffset.y - sy).toDouble())
+                                if (d <= tapRadiusPx && d <= bestDist) {
+                                    bestDist = d
+                                    hitId = item.spot.id
+                                }
                             }
+                            hitId?.let(currentOnSelectSpot)
                         }
-                        hitId?.let(currentOnSelectSpot)
-                    }
+                    )
                 }
         ) {
             for (tx in minTileX..maxTileX) {
@@ -256,10 +288,55 @@ actual fun PlatformInteractiveMap(
                 )
                 drawCircle(color = pinColor, radius = innerRadius, center = pos)
             }
+
+            droppedPin?.let { pin ->
+                val pinPos = spotScreenOffset(pin.latitude, pin.longitude)
+                if (pinPos.x in -40f..(size.width + 40f) && pinPos.y in -40f..(size.height + 40f)) {
+                    drawCircle(
+                        color = Color(0x554F46E5),
+                        radius = 24.dp.toPx(),
+                        center = pinPos
+                    )
+                    drawCircle(color = Color.White, radius = 12.dp.toPx(), center = pinPos)
+                    drawCircle(
+                        color = Color.Black.copy(alpha = 0.25f),
+                        radius = 12.dp.toPx(),
+                        center = pinPos,
+                        style = Stroke(width = 1.5f)
+                    )
+                    drawCircle(color = Color(0xFF4F46E5), radius = 9.dp.toPx(), center = pinPos)
+                    drawCircle(color = Color.White, radius = 3.dp.toPx(), center = pinPos)
+                }
+            }
         }
 
-        // Floating name pill above the focused spot pin when visible on canvas.
-        orderedSpots.firstOrNull { it.spot.id == focusedSpotId }?.let { focused ->
+        // Floating pill above dropped pin, or above focused spot if no pin is active.
+        if (droppedPin != null) {
+            val pos = spotScreenOffset(droppedPin.latitude, droppedPin.longitude)
+            if (pos.x in 40f..(widthPx - 40f) && pos.y in 60f..(heightPx - 40f)) {
+                Surface(
+                    color = Color(0xFF4F46E5),
+                    shape = RoundedCornerShape(999.dp),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.offset {
+                        IntOffset(
+                            x = (pos.x - with(density) { 40.dp.toPx() }).roundToInt().coerceIn(8, (widthPx - with(density) { 100.dp.toPx() }).roundToInt().coerceAtLeast(8)),
+                            y = (pos.y - with(density) { 44.dp.toPx() }).roundToInt().coerceAtLeast(8)
+                        )
+                    }
+                ) {
+                    Text(
+                        text = "New Pin",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        } else {
+            orderedSpots.firstOrNull { it.spot.id == focusedSpotId }?.let { focused ->
             val pos = spotScreenOffset(focused.spot.latitude, focused.spot.longitude)
             if (pos.x in 40f..(widthPx - 40f) && pos.y in 60f..(heightPx - 40f)) {
                 Surface(
@@ -282,6 +359,7 @@ actual fun PlatformInteractiveMap(
                     )
                 }
             }
+        }
         }
 
         // Desktop zoom + OSM attribution controls in the bottom-start corner.

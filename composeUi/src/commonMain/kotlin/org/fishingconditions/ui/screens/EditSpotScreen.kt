@@ -11,21 +11,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -49,15 +56,29 @@ import org.koin.core.parameter.parametersOf
 fun EditSpotScreen(
     spotId: String?,
     sessionNonce: Int = 0,
+    initialLatitude: Double? = null,
+    initialLongitude: Double? = null,
     showBackButton: Boolean = true,
     onBack: () -> Unit,
+    onSaved: ((String) -> Unit)? = null,
     viewModel: EditSpotViewModel = koinViewModel(key = "edit_${sessionNonce}_${spotId ?: "new"}") { parametersOf(spotId) }
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    LaunchedEffect(spotId, sessionNonce, initialLatitude, initialLongitude) {
+        if (spotId == null && initialLatitude != null && initialLongitude != null) {
+            viewModel.applyDroppedPin(initialLatitude, initialLongitude)
+        }
+    }
+
     LaunchedEffect(state.savedSuccess) {
         if (state.savedSuccess) {
-            onBack()
+            val savedId = state.savedSpotId
+            if (savedId != null && onSaved != null) {
+                onSaved(savedId)
+            } else {
+                onBack()
+            }
         }
     }
 
@@ -173,6 +194,48 @@ fun EditSpotScreen(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                OutlinedButton(
+                    onClick = viewModel::autoPairNearestStations,
+                    enabled = !state.isAutoPairing,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoFixHigh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (state.isAutoPairing) "Pairing Nearest Stations..." else "Auto-pair Nearest NOAA / USGS Stations"
+                    )
+                }
+
+                if (state.isAutoPairing || state.autoPairingMessage != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (state.isAutoPairing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                            Text(
+                                text = state.autoPairingMessage ?: "Matching nearest stations...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
                 }
 
                 OutlinedTextField(

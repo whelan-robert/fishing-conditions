@@ -19,7 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
@@ -30,6 +32,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +56,7 @@ import kotlinx.datetime.Clock
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import kotlin.math.abs
+import kotlin.math.round
 
 @Composable
 fun SpotMapScreen(
@@ -61,6 +65,7 @@ fun SpotMapScreen(
     showBackButton: Boolean = false,
     onBack: () -> Unit = {},
     onOpenSpotDetail: (String) -> Unit,
+    onCreateSpotFromPin: (Double, Double) -> Unit = { _, _ -> },
     viewModel: SpotMapViewModel = koinViewModel(key = "spot_map") { parametersOf(focusSpotId) }
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,7 +83,9 @@ fun SpotMapScreen(
             spots = state.visibleSpots,
             focusedSpotId = state.focusedSpotId,
             cameraTarget = state.cameraTarget,
+            droppedPin = state.droppedPin,
             onSelectSpot = viewModel::selectSpot,
+            onDropPin = viewModel::dropPin,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -115,7 +122,7 @@ fun SpotMapScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "${state.visibleSpots.size} spot(s) shown",
+                            text = "${state.visibleSpots.size} spot(s) shown • Long-press or right-click map to drop a pin",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -168,28 +175,22 @@ fun SpotMapScreen(
             }
         }
 
-        // Focused spot preview card (bottom-docked on compact, floating corner card on wide windows)
-        state.focusedSpot?.let { focused ->
-            val spot = focused.spot
-            val snapshot = focused.snapshot
-            val nowMs = Clock.System.now().toEpochMilliseconds()
-            val currentWeather = snapshot?.weather?.minByOrNull { abs(it.epochMs - nowMs) }
-            val prefs = state.preferences
+        val cardModifier = if (isWideViewport) {
+            Modifier
+                .align(Alignment.BottomEnd)
+                .width(370.dp)
+                .navigationBarsPadding()
+                .padding(16.dp)
+        } else {
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(12.dp)
+        }
 
-            val cardModifier = if (isWideViewport) {
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .width(370.dp)
-                    .navigationBarsPadding()
-                    .padding(16.dp)
-            } else {
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(12.dp)
-            }
-
+        val activePin = state.droppedPin
+        if (activePin != null) {
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -201,83 +202,171 @@ fun SpotMapScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Place,
+                            contentDescription = null,
+                            tint = Color(0xFF4F46E5),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = spot.name,
+                                text = "New Custom Spot Pin",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "${spot.region} • ${spot.waterType.displayName}",
+                                text = "${formatPinCoord(activePin.latitude)}, ${formatPinCoord(activePin.longitude)}",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
-                        if (snapshot != null) {
-                            RatingBadge(rating = snapshot.assessment.rating)
                         }
                         IconButton(
-                            onClick = { viewModel.toggleFavorite(spot.id) },
-                            modifier = Modifier.size(36.dp)
+                            onClick = viewModel::clearDroppedPin,
+                            modifier = Modifier.size(34.dp)
                         ) {
-                            Icon(
-                                imageVector = if (spot.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                contentDescription = "Toggle favorite",
-                                tint = if (spot.isFavorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Icon(Icons.Rounded.Close, contentDescription = "Dismiss pin")
                         }
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Coordinates will auto-pair with the nearest NOAA tide/current or USGS river station.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            if (currentWeather != null) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    WindFlowArrow(windFromDeg = currentWeather.windDirectionDeg)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = "${UnitFormatter.formatWind(currentWeather.windKnots, prefs.windUnit)} ${UnitFormatter.compassCardinal(currentWeather.windDirectionDeg)}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
+                        OutlinedButton(
+                            onClick = viewModel::clearDroppedPin,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Dismiss")
+                        }
+                        Button(
+                            onClick = {
+                                viewModel.clearDroppedPin()
+                                onCreateSpotFromPin(activePin.latitude, activePin.longitude)
+                            },
+                            modifier = Modifier.weight(1.4f)
+                        ) {
+                            Text("Create Spot Here")
+                        }
+                    }
+                }
+            }
+        } else {
+            // Focused spot preview card (bottom-docked on compact, floating corner card on wide windows)
+            state.focusedSpot?.let { focused ->
+                val spot = focused.spot
+                val snapshot = focused.snapshot
+                val nowMs = Clock.System.now().toEpochMilliseconds()
+                val currentWeather = snapshot?.weather?.minByOrNull { abs(it.epochMs - nowMs) }
+                val prefs = state.preferences
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = cardModifier
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = spot.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${spot.region} • ${spot.waterType.displayName}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            if (spot.waterType == WaterType.RIVER) {
-                                snapshot?.river?.latest?.dischargeCfs?.let { cfs ->
-                                    Text(
-                                        text = "${UnitFormatter.formatCfs(cfs)} ${snapshot.river?.trend?.symbol.orEmpty()}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            } else {
-                                snapshot?.assessment?.nextTideExtreme?.let { next ->
-                                    val hl = if (next.isHigh) "High" else "Low"
-                                    Text(
-                                        text = "$hl ${UnitFormatter.formatHeight(next.heightFt, prefs.heightUnit)} @ ${UnitFormatter.formatLocalTime(next.epochMs, spot.timeZoneId)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                            if (snapshot != null) {
+                                RatingBadge(rating = snapshot.assessment.rating)
+                            }
+                            IconButton(
+                                onClick = { viewModel.toggleFavorite(spot.id) },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (spot.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    contentDescription = "Toggle favorite",
+                                    tint = if (spot.isFavorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
 
-                        Button(onClick = { onOpenSpotDetail(spot.id) }) {
-                            Text("View Forecast")
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (currentWeather != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        WindFlowArrow(windFromDeg = currentWeather.windDirectionDeg)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "${UnitFormatter.formatWind(currentWeather.windKnots, prefs.windUnit)} ${UnitFormatter.compassCardinal(currentWeather.windDirectionDeg)}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                                if (spot.waterType == WaterType.RIVER) {
+                                    snapshot?.river?.latest?.dischargeCfs?.let { cfs ->
+                                        Text(
+                                            text = "${UnitFormatter.formatCfs(cfs)} ${snapshot.river?.trend?.symbol.orEmpty()}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                } else {
+                                    snapshot?.assessment?.nextTideExtreme?.let { next ->
+                                        val hl = if (next.isHigh) "High" else "Low"
+                                        Text(
+                                            text = "$hl ${UnitFormatter.formatHeight(next.heightFt, prefs.heightUnit)} @ ${UnitFormatter.formatLocalTime(next.epochMs, spot.timeZoneId)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            Button(onClick = { onOpenSpotDetail(spot.id) }) {
+                                Text("View Forecast")
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+private fun formatPinCoord(value: Double): String {
+    val scaled = round(value * 100_000.0).toLong()
+    if (scaled == 0L) return "0.00000"
+    val sign = if (scaled < 0L) "-" else ""
+    val absScaled = abs(scaled)
+    val whole = absScaled / 100_000L
+    val frac = (absScaled % 100_000L).toString().padStart(5, '0')
+    return "$sign$whole.$frac"
 }

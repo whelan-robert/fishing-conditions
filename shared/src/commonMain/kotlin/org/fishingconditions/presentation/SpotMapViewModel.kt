@@ -3,6 +3,7 @@ package org.fishingconditions.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import org.fishingconditions.data.repository.FishingRepository
+import org.fishingconditions.domain.model.DroppedPin
 import org.fishingconditions.domain.model.SpotWithConditions
 import org.fishingconditions.domain.model.UserPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +29,8 @@ data class SpotMapUiState(
     val focusedSpotId: String? = null,
     val focusedSpot: SpotWithConditions? = null,
     val preferences: UserPreferences = UserPreferences(),
-    val cameraTarget: MapCameraTarget? = null
+    val cameraTarget: MapCameraTarget? = null,
+    val droppedPin: DroppedPin? = null
 )
 
 class SpotMapViewModel(
@@ -40,6 +42,7 @@ class SpotMapViewModel(
     private val selectedRegion = MutableStateFlow<String?>(null)
     private val focusedSpotId = MutableStateFlow(initialSpotId)
     private val cameraTarget = MutableStateFlow<MapCameraTarget?>(null)
+    private val droppedPin = MutableStateFlow<DroppedPin?>(null)
     private var cameraVersion = 0
     private var initialCameraApplied = false
 
@@ -54,7 +57,8 @@ class SpotMapViewModel(
                 filterMode,
                 selectedRegion,
                 focusedSpotId,
-                cameraTarget
+                cameraTarget,
+                droppedPin
             ) { args ->
                 @Suppress("UNCHECKED_CAST")
                 val allSpots = args[0] as List<SpotWithConditions>
@@ -63,6 +67,7 @@ class SpotMapViewModel(
                 val region = args[3] as String?
                 val focusedId = args[4] as String?
                 val camera = args[5] as MapCameraTarget?
+                val activeDroppedPin = args[6] as DroppedPin?
 
                 val regions = allSpots.map { it.spot.region }.distinct()
                 val resolvedRegion = if (mode == SpotFilterMode.REGION && region in regions) region else null
@@ -112,7 +117,8 @@ class SpotMapViewModel(
                     focusedSpotId = focused?.spot?.id,
                     focusedSpot = focused,
                     preferences = prefs,
-                    cameraTarget = cameraTarget.value ?: camera
+                    cameraTarget = cameraTarget.value ?: camera,
+                    droppedPin = activeDroppedPin
                 )
             }.collect { state ->
                 _uiState.value = state
@@ -169,6 +175,7 @@ class SpotMapViewModel(
 
     fun selectSpot(spotId: String) {
         val spot = _uiState.value.allSpots.firstOrNull { it.spot.id == spotId }?.spot ?: return
+        droppedPin.value = null
         focusedSpotId.value = spot.id
         cameraTarget.value = MapCameraTarget(
             latitude = spot.latitude,
@@ -176,6 +183,17 @@ class SpotMapViewModel(
             zoom = 10.5,
             version = ++cameraVersion
         )
+    }
+
+    fun dropPin(latitude: Double, longitude: Double) {
+        droppedPin.value = DroppedPin(
+            latitude = latitude.coerceIn(-85.0, 85.0),
+            longitude = longitude.coerceIn(-180.0, 180.0)
+        )
+    }
+
+    fun clearDroppedPin() {
+        droppedPin.value = null
     }
 
     fun recenterOnFocused() {

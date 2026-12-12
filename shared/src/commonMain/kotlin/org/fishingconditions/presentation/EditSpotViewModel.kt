@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
+import kotlin.math.abs
+import kotlin.math.round
 
 data class EditSpotUiState(
     val isEditing: Boolean = false,
@@ -38,7 +40,10 @@ data class EditSpotUiState(
     val notes: String = "",
     val validationError: String? = null,
     val isSaving: Boolean = false,
-    val savedSuccess: Boolean = false
+    val savedSuccess: Boolean = false,
+    val isAutoPairing: Boolean = false,
+    val autoPairingMessage: String? = null,
+    val savedSpotId: String? = null
 )
 
 class EditSpotViewModel(
@@ -51,6 +56,7 @@ class EditSpotViewModel(
     val uiState: StateFlow<EditSpotUiState> = _uiState.asStateFlow()
 
     private var originalSortOrder: Int = 100
+    private var appliedPinKey: String? = null
 
     init {
         if (existingSpotId != null) {
@@ -113,6 +119,98 @@ class EditSpotViewModel(
     fun updateExposedArcEnd(v: String) = _uiState.update { it.copy(exposedArcEndText = v) }
     fun updateNotes(v: String) = _uiState.update { it.copy(notes = v) }
 
+    fun applyDroppedPin(latitude: Double, longitude: Double) {
+        if (existingSpotId != null) return
+        val latStr = formatCoord5(latitude)
+        val lonStr = formatCoord5(longitude)
+        val key = "$latStr,$lonStr"
+        if (appliedPinKey == key) return
+        appliedPinKey = key
+
+        _uiState.update {
+            it.copy(
+                latitudeText = latStr,
+                longitudeText = lonStr,
+                validationError = null
+            )
+        }
+        runAutoPairing(latitude, longitude, applyRegionAndWaterType = true)
+    }
+
+    fun autoPairNearestStations() {
+        val state = _uiState.value
+        val lat = state.latitudeText.trim().toDoubleOrNull()
+        val lon = state.longitudeText.trim().toDoubleOrNull()
+        if (lat == null || lat !in -90.0..90.0 || lon == null || lon !in -180.0..180.0) {
+            _uiState.update {
+                it.copy(validationError = "Enter valid coordinates before auto-pairing")
+            }
+            return
+        }
+        runAutoPairing(lat, lon, applyRegionAndWaterType = !state.isEditing)
+    }
+
+    private fun runAutoPairing(
+        latitude: Double,
+        longitude: Double,
+        applyRegionAndWaterType: Boolean
+    ) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isAutoPairing = true,
+                    autoPairingMessage = "Finding nearest NOAA & USGS stations..."
+                )
+            }
+            val pairing = repository.resolvePinPairing(latitude, longitude)
+            _uiState.update { current ->
+                val resolvedWaterType = if (applyRegionAndWaterType) pairing.suggestedWaterType else current.waterType
+                val defaultMaxWind = when (resolvedWaterType) {
+                    WaterType.SALTWATER_INSHORE -> "14"
+                    WaterType.SALTWATER_OFFSHORE -> "15"
+                    WaterType.RIVER -> "18"
+                    WaterType.LAKE -> "14"
+                }
+                val defaultMaxWave = when (resolvedWaterType) {
+                    WaterType.SALTWATER_INSHORE -> "3.5"
+                    WaterType.SALTWATER_OFFSHORE -> "6.0"
+                    WaterType.RIVER, WaterType.LAKE -> ""
+                }
+                val defaultMaxCurrent = if (resolvedWaterType == WaterType.SALTWATER_INSHORE) "3.0" else ""
+
+                current.copy(
+                    isAutoPairing = false,
+                    autoPairingMessage = pairing.summary,
+                    region = if (applyRegionAndWaterType) pairing.suggestedRegion else current.region,
+                    timeZoneId = if (applyRegionAndWaterType) pairing.suggestedTimeZoneId else current.timeZoneId,
+                    waterType = resolvedWaterType,
+                    warnWindAgainstTide = if (applyRegionAndWaterType) {
+                        resolvedWaterType == WaterType.SALTWATER_INSHORE
+                    } else {
+                        current.warnWindAgainstTide
+                    },
+                    maxWindKnotsText = if (applyRegionAndWaterType) defaultMaxWind else current.maxWindKnotsText,
+                    maxWaveFeetText = if (applyRegionAndWaterType) defaultMaxWave else current.maxWaveFeetText,
+                    maxCurrentKnotsText = if (applyRegionAndWaterType) defaultMaxCurrent else current.maxCurrentKnotsText,
+                    noaaTideStationId = pairing.noaaTideStationId.orEmpty(),
+                    noaaCurrentStationId = pairing.noaaCurrentStationId.orEmpty(),
+                    usgsSiteId = pairing.usgsSiteId.orEmpty(),
+                    harmonicStationKey = pairing.harmonicStationKey.orEmpty()
+                )
+            }
+        }
+    }
+
+    private fun formatCoord5(value: Double): String {
+        val scaled = round(value * 100_000.0).toLong()
+        if (scaled == 0L) return "0.00000"
+        val sign = if (scaled < 0L) "-" else ""
+        val absScaled = abs(scaled)
+        val whole = absScaled / 100_000L
+        val frac = (absScaled % 100_000L).toString().padStart(5, '0')
+        return "$sign$whole.$frac"
+    }
+
     fun save() {
         val state = _uiState.value
         val trimmedName = state.name.trim()
@@ -171,7 +269,7 @@ class EditSpotViewModel(
             _uiState.update { it.copy(isSaving = true) }
             repository.saveSpot(spot)
             repository.refreshSpot(spot.id, force = true)
-            _uiState.update { it.copy(isSaving = false, savedSuccess = true) }
+            _uiState.update { it.copy(isSaving = false, savedSuccess = true, savedSpotId = spot.id) }
         }
     }
 }

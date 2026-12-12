@@ -72,6 +72,8 @@ fun AdaptiveFishingApp() {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestination.SPOTS) }
     var selectedSpotId by rememberSaveable { mutableStateOf<String?>(null) }
     var editSpotId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editInitialLat by rememberSaveable { mutableStateOf<Double?>(null) }
+    var editInitialLon by rememberSaveable { mutableStateOf<Double?>(null) }
     var editSessionNonce by rememberSaveable { mutableIntStateOf(0) }
     var mapFocusSpotId by rememberSaveable { mutableStateOf<String?>(null) }
     var mapFocusNonce by rememberSaveable { mutableIntStateOf(0) }
@@ -145,6 +147,8 @@ fun AdaptiveFishingApp() {
                                 },
                                 onAddSpotClick = {
                                     editSpotId = null
+                                    editInitialLat = null
+                                    editInitialLon = null
                                     editSessionNonce++
                                     scope.launch {
                                         navigator.navigateTo(ListDetailPaneScaffoldRole.Extra, "__NEW__")
@@ -181,6 +185,8 @@ fun AdaptiveFishingApp() {
                                         },
                                         onEdit = {
                                             editSpotId = activeSpotId
+                                            editInitialLat = null
+                                            editInitialLon = null
                                             editSessionNonce++
                                             scope.launch {
                                                 navigator.navigateTo(ListDetailPaneScaffoldRole.Extra, activeSpotId)
@@ -204,9 +210,19 @@ fun AdaptiveFishingApp() {
                                 EditSpotScreen(
                                     spotId = editSpotId,
                                     sessionNonce = editSessionNonce,
+                                    initialLatitude = editInitialLat,
+                                    initialLongitude = editInitialLon,
                                     showBackButton = true,
                                     onBack = {
                                         scope.launch { navigator.navigateBack() }
+                                    },
+                                    onSaved = { savedId ->
+                                        selectedSpotId = savedId
+                                        editInitialLat = null
+                                        editInitialLon = null
+                                        scope.launch {
+                                            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, savedId)
+                                        }
                                     }
                                 )
                             }
@@ -225,6 +241,16 @@ fun AdaptiveFishingApp() {
                         currentDestination = AppDestination.SPOTS
                         scope.launch {
                             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, spotId)
+                        }
+                    },
+                    onCreateSpotFromPin = { lat, lon ->
+                        editSpotId = null
+                        editInitialLat = lat
+                        editInitialLon = lon
+                        editSessionNonce++
+                        currentDestination = AppDestination.SPOTS
+                        scope.launch {
+                            navigator.navigateTo(ListDetailPaneScaffoldRole.Extra, "__NEW_PIN__")
                         }
                     }
                 )

@@ -61,7 +61,8 @@ struct SpotMapView: View {
             heightUnit: .feet,
             pressureUnit: .inhg
         ),
-        cameraTarget: nil
+        cameraTarget: nil,
+        droppedPin: nil
     )
     @State private var cameraPosition: MapCameraPosition = .region(
         MKCoordinateRegion(
@@ -70,6 +71,9 @@ struct SpotMapView: View {
         )
     )
     @State private var lastAppliedVersion: Int32 = -1
+    @State private var pinDraftTarget: DroppedPinSheetTarget? = nil
+    @State private var longPressHandled = false
+    @State private var lastTouchPoint: CGPoint? = nil
 
     init(initialSpotId: String?) {
         self.initialSpotId = initialSpotId
@@ -80,28 +84,69 @@ struct SpotMapView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Map(position: $cameraPosition) {
-                ForEach(uiState.visibleSpots, id: \.spot.id) { item in
-                    let spot = item.spot
-                    let isFocused = spot.id == uiState.focusedSpotId
-                    let pinColor = colorFor(item.snapshot?.assessment.rating)
-                    Annotation(spot.name, coordinate: CLLocationCoordinate2D(latitude: spot.latitude, longitude: spot.longitude)) {
-                        Button {
-                            holder.viewModel.selectSpot(spotId: spot.id)
-                        } label: {
-                            Circle()
-                                .fill(pinColor)
-                                .frame(width: isFocused ? 22 : 15, height: isFocused ? 22 : 15)
-                                .overlay(
-                                    Circle().stroke(spot.isFavorite ? Color.yellow : Color.white, lineWidth: isFocused ? 3 : 2)
-                                )
-                                .shadow(radius: isFocused ? 4 : 1)
+            MapReader { proxy in
+                Map(position: $cameraPosition) {
+                    ForEach(uiState.visibleSpots, id: \.spot.id) { item in
+                        let spot = item.spot
+                        let isFocused = spot.id == uiState.focusedSpotId
+                        let pinColor = colorFor(item.snapshot?.assessment.rating)
+                        Annotation(spot.name, coordinate: CLLocationCoordinate2D(latitude: spot.latitude, longitude: spot.longitude)) {
+                            Button {
+                                holder.viewModel.selectSpot(spotId: spot.id)
+                            } label: {
+                                Circle()
+                                    .fill(pinColor)
+                                    .frame(width: isFocused ? 22 : 15, height: isFocused ? 22 : 15)
+                                    .overlay(
+                                        Circle().stroke(spot.isFavorite ? Color.yellow : Color.white, lineWidth: isFocused ? 3 : 2)
+                                    )
+                                    .shadow(radius: isFocused ? 4 : 1)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
+                    }
+
+                    if let pin = uiState.droppedPin {
+                        Annotation("New Pin", coordinate: CLLocationCoordinate2D(latitude: pin.latitude, longitude: pin.longitude)) {
+                            ZStack {
+                                Circle()
+                                    .fill(Color.indigo.opacity(0.28))
+                                    .frame(width: 34, height: 34)
+                                Circle()
+                                    .fill(Color.indigo)
+                                    .frame(width: 20, height: 20)
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 2.5))
+                                Circle()
+                                    .fill(Color.white)
+                                    .frame(width: 6, height: 6)
+                            }
+                        }
                     }
                 }
+                .ignoresSafeArea(edges: .bottom)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                        .onChanged { value in
+                            lastTouchPoint = value.startLocation
+                        }
+                )
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.45)
+                        .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+                        .onChanged { value in
+                            if case .second(true, let drag) = value,
+                               !longPressHandled,
+                               let point = drag?.startLocation ?? lastTouchPoint,
+                               let coord = proxy.convert(point, from: .local) {
+                                longPressHandled = true
+                                holder.viewModel.dropPin(latitude: coord.latitude, longitude: coord.longitude)
+                            }
+                        }
+                        .onEnded { _ in
+                            longPressHandled = false
+                        }
+                )
             }
-            .ignoresSafeArea(edges: .bottom)
 
             VStack(spacing: 8) {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -131,9 +176,33 @@ struct SpotMapView: View {
                 }
                 .padding(.top, 8)
 
+                Text("Long-press map to drop a custom spot pin")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+
                 Spacer()
 
-                if let focused = uiState.focusedSpot {
+                if let pin = uiState.droppedPin {
+                    DroppedPinMapCard(
+                        pin: pin,
+                        onDismiss: {
+                            holder.viewModel.clearDroppedPin()
+                        },
+                        onCreateSpot: {
+                            holder.viewModel.clearDroppedPin()
+                            pinDraftTarget = DroppedPinSheetTarget(
+                                latitude: pin.latitude,
+                                longitude: pin.longitude
+                            )
+                        }
+                    )
+                    .padding(.horizontal)
+                    .padding(.bottom, 12)
+                } else if let focused = uiState.focusedSpot {
                     FocusedSpotMapCard(
                         item: focused,
                         preferences: uiState.preferences,
@@ -144,6 +213,15 @@ struct SpotMapView: View {
                     .padding(.horizontal)
                     .padding(.bottom, 12)
                 }
+            }
+        }
+        .sheet(item: $pinDraftTarget) { target in
+            NavigationStack {
+                EditSpotView(
+                    spotId: nil,
+                    initialLatitude: target.latitude,
+                    initialLongitude: target.longitude
+                )
             }
         }
         .navigationTitle("Fishing Locations Map")
@@ -253,6 +331,56 @@ private struct FocusedSpotMapCard: View {
                     SpotDetailView(spotId: spot.id)
                 }
                 .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding()
+        .background(.ultraThickMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(radius: 6)
+    }
+}
+
+private struct DroppedPinSheetTarget: Identifiable {
+    let id = UUID()
+    let latitude: Double
+    let longitude: Double
+}
+
+private struct DroppedPinMapCard: View {
+    let pin: DroppedPin
+    let onDismiss: () -> Void
+    let onCreateSpot: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "mappin.and.ellipse")
+                    .foregroundStyle(.indigo)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("New Custom Spot Pin")
+                        .font(.headline)
+                    Text(String(format: "%.5f, %.5f", pin.latitude, pin.longitude))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text("Coordinates will auto-pair with the nearest NOAA tide/current or USGS river station.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            HStack {
+                Button("Dismiss", action: onDismiss)
+                    .buttonStyle(.bordered)
+                Spacer()
+                Button("Create Spot Here", action: onCreateSpot)
+                    .buttonStyle(.borderedProminent)
             }
         }
         .padding()

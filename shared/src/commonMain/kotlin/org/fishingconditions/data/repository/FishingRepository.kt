@@ -22,6 +22,8 @@ import org.fishingconditions.domain.model.DiscoveredStation
 import org.fishingconditions.domain.model.DiscoverySource
 import org.fishingconditions.domain.model.ExportedBackup
 import org.fishingconditions.domain.model.FishingSpot
+import org.fishingconditions.domain.model.PinStationMatcher
+import org.fishingconditions.domain.model.PinStationPairing
 import org.fishingconditions.domain.model.SpotConditionsSnapshot
 import org.fishingconditions.domain.model.SpotRules
 import org.fishingconditions.domain.model.SpotWithConditions
@@ -272,6 +274,54 @@ class FishingRepository(
         saveSpot(spot)
         refreshSpot(spot.id, force = true)
         return spot
+    }
+
+    suspend fun resolvePinPairing(latitude: Double, longitude: Double): PinStationPairing = coroutineScope {
+        val region = PinStationMatcher.inferRegion(latitude, longitude)
+        val harmonicKey = PinStationMatcher.matchHarmonicKey(latitude, longitude)
+
+        val fallbackSpots = spotDao.getAll().map { it.toDomain(json) }.ifEmpty { SeedSpots.defaults }
+
+        if (harmonicKey != null) {
+            return@coroutineScope PinStationMatcher.pairStations(
+                latitude = latitude,
+                longitude = longitude,
+                tideCandidates = emptyList(),
+                currentCandidates = emptyList(),
+                riverCandidates = emptyList(),
+                fallbackSpots = fallbackSpots
+            )
+        }
+
+        val queryPugetOrCoast = region.region == "Puget Sound" ||
+            (region.region == "Washington" && longitude <= -122.0)
+
+        val tidesDeferred = if (queryPugetOrCoast) {
+            async { discoverStations(DiscoverySource.NOAA_TIDES_WA, forceRefresh = false).getOrElse { emptyList() } }
+        } else {
+            null
+        }
+        val currentsDeferred = if (queryPugetOrCoast) {
+            async { discoverStations(DiscoverySource.NOAA_CURRENTS_WA, forceRefresh = false).getOrElse { emptyList() } }
+        } else {
+            null
+        }
+        val riversDeferred = when {
+            queryPugetOrCoast || region.region == "Washington" ->
+                async { discoverStations(DiscoverySource.USGS_RIVERS_WA, forceRefresh = false).getOrElse { emptyList() } }
+            region.region == "Idaho" ->
+                async { discoverStations(DiscoverySource.USGS_RIVERS_ID, forceRefresh = false).getOrElse { emptyList() } }
+            else -> null
+        }
+
+        PinStationMatcher.pairStations(
+            latitude = latitude,
+            longitude = longitude,
+            tideCandidates = tidesDeferred?.await().orEmpty(),
+            currentCandidates = currentsDeferred?.await().orEmpty(),
+            riverCandidates = riversDeferred?.await().orEmpty(),
+            fallbackSpots = fallbackSpots
+        )
     }
 
     fun observePreferences(): Flow<UserPreferences> =

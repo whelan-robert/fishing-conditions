@@ -3,6 +3,8 @@ import Shared
 
 struct EditSpotView: View {
     let spotId: String?
+    let initialLatitude: Double?
+    let initialLongitude: Double?
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var holder: ViewModelStoreHolder<EditSpotViewModel>
@@ -30,11 +32,16 @@ struct EditSpotView: View {
         notes: "",
         validationError: nil,
         isSaving: false,
-        savedSuccess: false
+        savedSuccess: false,
+        isAutoPairing: false,
+        autoPairingMessage: nil,
+        savedSpotId: nil
     )
 
-    init(spotId: String?) {
+    init(spotId: String?, initialLatitude: Double? = nil, initialLongitude: Double? = nil) {
         self.spotId = spotId
+        self.initialLatitude = initialLatitude
+        self.initialLongitude = initialLongitude
         _holder = StateObject(wrappedValue: ViewModelStoreHolder {
             SharedViewModels.shared.editSpotHolder(spotId: spotId)
         })
@@ -70,6 +77,28 @@ struct EditSpotView: View {
             }
 
             Section("Stations") {
+                Button {
+                    holder.viewModel.autoPairNearestStations()
+                } label: {
+                    HStack {
+                        Label(
+                            uiState.isAutoPairing ? "Pairing Nearest Stations..." : "Auto-pair Nearest Stations",
+                            systemImage: "wand.and.stars"
+                        )
+                        Spacer()
+                        if uiState.isAutoPairing {
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(uiState.isAutoPairing)
+
+                if let msg = uiState.autoPairingMessage {
+                    Text(msg)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 TextField("NOAA Tide Station ID", text: binding(\.noaaTideStationId, holder.viewModel.updateNoaaTideStation))
                 TextField("NOAA Current Station ID", text: binding(\.noaaCurrentStationId, holder.viewModel.updateNoaaCurrentStation))
                 TextField("USGS River Site ID", text: binding(\.usgsSiteId, holder.viewModel.updateUsgsSite))
@@ -110,6 +139,9 @@ struct EditSpotView: View {
             }
         }
         .task {
+            if spotId == nil, let lat = initialLatitude, let lon = initialLongitude {
+                holder.viewModel.applyDroppedPin(latitude: lat, longitude: lon)
+            }
             for await state in holder.viewModel.uiState {
                 uiState = state
                 if state.savedSuccess {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -19,12 +20,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.fishingconditions.domain.model.ConditionRating
+import org.fishingconditions.domain.model.DroppedPin
 import org.fishingconditions.domain.model.SpotWithConditions
 import org.fishingconditions.presentation.MapCameraTarget
 import org.fishingconditions.ui.theme.MaritimeColors
+import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 
 @Composable
@@ -32,11 +36,15 @@ actual fun PlatformInteractiveMap(
     spots: List<SpotWithConditions>,
     focusedSpotId: String?,
     cameraTarget: MapCameraTarget?,
+    droppedPin: DroppedPin?,
     onSelectSpot: (String) -> Unit,
+    onDropPin: (Double, Double) -> Unit,
     modifier: Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnSelectSpot by rememberUpdatedState(onSelectSpot)
+    val currentOnDropPin by rememberUpdatedState(onDropPin)
 
     val mapView = remember {
         MapView(context).apply {
@@ -77,6 +85,21 @@ actual fun PlatformInteractiveMap(
             }
 
             mv.overlays.clear()
+            mv.overlays.add(
+                MapEventsOverlay(
+                    object : MapEventsReceiver {
+                        override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean = false
+
+                        override fun longPressHelper(p: GeoPoint?): Boolean {
+                            if (p != null) {
+                                currentOnDropPin(p.latitude, p.longitude)
+                            }
+                            return true
+                        }
+                    }
+                )
+            )
+
             // Render non-focused markers first, focused marker last so it stays on top.
             val ordered = spots.sortedBy { it.spot.id == focusedSpotId }
             ordered.forEach { item ->
@@ -99,12 +122,23 @@ actual fun PlatformInteractiveMap(
                         isFavorite = spot.isFavorite
                     )
                     setOnMarkerClickListener { _, _ ->
-                        onSelectSpot(spot.id)
+                        currentOnSelectSpot(spot.id)
                         true
                     }
                 }
                 mv.overlays.add(marker)
             }
+
+            droppedPin?.let { pin ->
+                val pinMarker = Marker(mv).apply {
+                    position = GeoPoint(pin.latitude, pin.longitude)
+                    title = "New Custom Spot"
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    icon = createDroppedPinDrawable(context)
+                }
+                mv.overlays.add(pinMarker)
+            }
+
             mv.invalidate()
         }
     )
@@ -139,6 +173,37 @@ private fun createSpotPinDrawable(
         this.color = color
     }
     canvas.drawCircle(cx, cy, cx * (if (isFocused) 0.54f else 0.64f), fillPaint)
+
+    return BitmapDrawable(context.resources, bmp)
+}
+
+private fun createDroppedPinDrawable(context: Context): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val sizePx = (36 * density).toInt().coerceAtLeast(36)
+    val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val cx = sizePx / 2f
+    val cy = sizePx / 2f
+
+    val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(90, 79, 70, 229)
+    }
+    canvas.drawCircle(cx, cy, cx, haloPaint)
+
+    val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+    }
+    canvas.drawCircle(cx, cy, cx * 0.68f, ringPaint)
+
+    val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(79, 70, 229)
+    }
+    canvas.drawCircle(cx, cy, cx * 0.50f, corePaint)
+
+    val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+    }
+    canvas.drawCircle(cx, cy, cx * 0.18f, dotPaint)
 
     return BitmapDrawable(context.resources, bmp)
 }
