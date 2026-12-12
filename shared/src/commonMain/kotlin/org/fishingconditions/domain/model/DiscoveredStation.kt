@@ -10,7 +10,8 @@ enum class DiscoverySource(val label: String) {
     NOAA_TIDES_WA("WA Tides"),
     NOAA_CURRENTS_WA("Puget Currents"),
     USGS_RIVERS_WA("WA Rivers"),
-    USGS_RIVERS_ID("ID Rivers")
+    USGS_RIVERS_ID("ID Rivers"),
+    CHS_TIDES_BC("BC / Gulf Tides")
 }
 
 data class DiscoveredStation(

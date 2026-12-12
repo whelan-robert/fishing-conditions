@@ -166,4 +166,51 @@ class PinStationMatcherTest {
             pairing.summary
         )
     }
+
+    @Test
+    fun expandedBajaSurAndBcGulfIslandsMatchExpectedRegionsAndStations() {
+        assertEquals("east_cape", PinStationMatcher.matchHarmonicKey(23.67, -109.68))
+        assertEquals("loreto", PinStationMatcher.matchHarmonicKey(26.02, -111.33))
+        assertEquals("magdalena_bay", PinStationMatcher.matchHarmonicKey(24.78, -112.10))
+
+        val loretoPairing = PinStationMatcher.pairStations(
+            latitude = 26.01,
+            longitude = -111.34,
+            tideCandidates = emptyList(),
+            currentCandidates = emptyList(),
+            riverCandidates = emptyList()
+        )
+        assertEquals("Cabo San Lucas", loretoPairing.suggestedRegion)
+        assertEquals("America/Mazatlan", loretoPairing.suggestedTimeZoneId)
+        assertEquals("loreto", loretoPairing.harmonicStationKey)
+
+        // Victoria Harbour / Haro overlap uses BC / Gulf Islands & CHS station
+        val victoriaPairing = PinStationMatcher.pairStations(
+            latitude = 48.42,
+            longitude = -123.37,
+            tideCandidates = listOf(
+                DiscoveredStation(
+                    stationId = "CHS:07120",
+                    name = "Victoria Harbour",
+                    source = DiscoverySource.CHS_TIDES_BC,
+                    region = "BC / Gulf Islands",
+                    waterType = WaterType.SALTWATER_INSHORE,
+                    latitude = 48.424,
+                    longitude = -123.371,
+                    timeZoneId = "America/Vancouver",
+                    pairedTideStationId = "CHS:07120"
+                )
+            ),
+            currentCandidates = emptyList(),
+            riverCandidates = emptyList()
+        )
+        assertEquals("BC / Gulf Islands", victoriaPairing.suggestedRegion)
+        assertEquals("America/Vancouver", victoriaPairing.suggestedTimeZoneId)
+        assertEquals("CHS:07120", victoriaPairing.noaaTideStationId)
+
+        // Friday Harbor US San Juan remains Puget Sound / America/Los_Angeles
+        val sanJuanRegion = PinStationMatcher.inferRegion(48.534, -123.017)
+        assertEquals("Puget Sound", sanJuanRegion.region)
+        assertEquals("America/Los_Angeles", sanJuanRegion.timeZoneId)
+    }
 }

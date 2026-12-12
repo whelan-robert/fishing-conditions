@@ -153,6 +153,51 @@ class HarmonicTidePredictor {
                     Constituent("P1", 14.9589314, 0.30, 220.0, 349.5),
                     Constituent("Q1", 13.3986609, 0.12, 195.0, 338.8)
                 )
+            ),
+            StationHarmonics(
+                key = "east_cape",
+                displayName = "East Cape / Los Barriles, BCS",
+                meanLevelFt = 2.50,
+                constituents = listOf(
+                    Constituent("M2", 28.9841042, 1.24, 152.0, 124.3),
+                    Constituent("S2", 30.0000000, 0.55, 174.0, 0.0),
+                    Constituent("N2", 28.4397295, 0.27, 134.0, 349.3),
+                    Constituent("K2", 30.0821373, 0.16, 171.0, 200.9),
+                    Constituent("K1", 15.0410686, 0.78, 215.0, 10.5),
+                    Constituent("O1", 13.9430356, 0.51, 200.0, 113.8),
+                    Constituent("P1", 14.9589314, 0.24, 212.0, 349.5),
+                    Constituent("Q1", 13.3986609, 0.10, 190.0, 338.8)
+                )
+            ),
+            StationHarmonics(
+                key = "loreto",
+                displayName = "Loreto, BCS",
+                meanLevelFt = 2.75,
+                constituents = listOf(
+                    Constituent("M2", 28.9841042, 0.78, 188.0, 124.3),
+                    Constituent("S2", 30.0000000, 0.48, 204.0, 0.0),
+                    Constituent("N2", 28.4397295, 0.20, 168.0, 349.3),
+                    Constituent("K2", 30.0821373, 0.15, 200.0, 200.9),
+                    Constituent("K1", 15.0410686, 1.02, 228.0, 10.5),
+                    Constituent("O1", 13.9430356, 0.66, 212.0, 113.8),
+                    Constituent("P1", 14.9589314, 0.32, 225.0, 349.5),
+                    Constituent("Q1", 13.3986609, 0.13, 199.0, 338.8)
+                )
+            ),
+            StationHarmonics(
+                key = "magdalena_bay",
+                displayName = "Magdalena Bay / San Carlos, BCS",
+                meanLevelFt = 3.10,
+                constituents = listOf(
+                    Constituent("M2", 28.9841042, 1.72, 138.0, 124.3),
+                    Constituent("S2", 30.0000000, 0.72, 160.0, 0.0),
+                    Constituent("N2", 28.4397295, 0.38, 120.0, 349.3),
+                    Constituent("K2", 30.0821373, 0.20, 158.0, 200.9),
+                    Constituent("K1", 15.0410686, 0.88, 206.0, 10.5),
+                    Constituent("O1", 13.9430356, 0.56, 192.0, 113.8),
+                    Constituent("P1", 14.9589314, 0.28, 204.0, 349.5),
+                    Constituent("Q1", 13.3986609, 0.11, 184.0, 338.8)
+                )
             )
         ).associateBy { it.key }
     }

@@ -99,10 +99,10 @@ struct EditSpotView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                TextField("NOAA Tide Station ID", text: binding(\.noaaTideStationId, holder.viewModel.updateNoaaTideStation))
+                TextField("Tide ID (9447130 or CHS:07120)", text: binding(\.noaaTideStationId, holder.viewModel.updateNoaaTideStation))
                 TextField("NOAA Current Station ID", text: binding(\.noaaCurrentStationId, holder.viewModel.updateNoaaCurrentStation))
                 TextField("USGS River Site ID", text: binding(\.usgsSiteId, holder.viewModel.updateUsgsSite))
-                TextField("Harmonic Preset Key", text: binding(\.harmonicStationKey, holder.viewModel.updateHarmonicKey))
+                TextField("Harmonic Key (east_cape, loreto, ...)", text: binding(\.harmonicStationKey, holder.viewModel.updateHarmonicKey))
             }
 
             Section("Go / No-Go Thresholds") {

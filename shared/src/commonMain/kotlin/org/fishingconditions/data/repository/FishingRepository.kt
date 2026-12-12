@@ -9,6 +9,7 @@ import org.fishingconditions.data.local.SeedSpots
 import org.fishingconditions.data.local.SpotDao
 import org.fishingconditions.data.local.toDomain
 import org.fishingconditions.data.local.toEntity
+import org.fishingconditions.data.remote.ChsIwlsClient
 import org.fishingconditions.data.remote.NoaaCoopsClient
 import org.fishingconditions.data.remote.NoaaNdbcClient
 import org.fishingconditions.data.remote.NwsAlertsClient
@@ -57,6 +58,7 @@ class FishingRepository(
     private val openMeteoClient: OpenMeteoClient,
     private val noaaCoopsClient: NoaaCoopsClient,
     private val noaaNdbcClient: NoaaNdbcClient,
+    private val chsIwlsClient: ChsIwlsClient,
     private val usgsWaterClient: UsgsWaterClient,
     private val nwsAlertsClient: NwsAlertsClient,
     private val astronomyEngine: AstronomyEngine,
@@ -228,6 +230,24 @@ class FishingRepository(
                     )
                 }
             }
+
+            DiscoverySource.CHS_TIDES_BC -> {
+                chsIwlsClient.fetchPacificSalishStations().map { s ->
+                    val prefixedId = "${ChsIwlsClient.PREFIX}${s.code}"
+                    DiscoveredStation(
+                        stationId = prefixedId,
+                        name = s.name,
+                        source = source,
+                        region = "BC / Gulf Islands",
+                        waterType = WaterType.SALTWATER_INSHORE,
+                        latitude = s.latitude,
+                        longitude = s.longitude,
+                        timeZoneId = "America/Vancouver",
+                        pairedTideStationId = prefixedId,
+                        subtitle = "CHS Tide ${s.code}"
+                    )
+                }
+            }
         }
 
         discoveryCache[source] = stations
@@ -238,12 +258,12 @@ class FishingRepository(
         station: DiscoveredStation,
         addToFavorites: Boolean = true
     ): FishingSpot {
-        val idPrefix = when (station.source) {
-            DiscoverySource.NOAA_TIDES_WA -> "noaa-tide"
-            DiscoverySource.NOAA_CURRENTS_WA -> "noaa-curr"
-            DiscoverySource.USGS_RIVERS_WA, DiscoverySource.USGS_RIVERS_ID -> "usgs"
+        val spotId = when (station.source) {
+            DiscoverySource.NOAA_TIDES_WA -> "noaa-tide-${station.stationId}"
+            DiscoverySource.NOAA_CURRENTS_WA -> "noaa-curr-${station.stationId}"
+            DiscoverySource.USGS_RIVERS_WA, DiscoverySource.USGS_RIVERS_ID -> "usgs-${station.stationId}"
+            DiscoverySource.CHS_TIDES_BC -> "chs-tide-${station.stationId.removePrefix(ChsIwlsClient.PREFIX)}"
         }
-        val spotId = "$idPrefix-${station.stationId}"
         val rules = when (station.waterType) {
             WaterType.SALTWATER_INSHORE -> SpotRules(
                 maxWindKnots = 14.0,
@@ -305,13 +325,20 @@ class FishingRepository(
 
         val queryPugetOrCoast = region.region == "Puget Sound" ||
             (region.region == "Washington" && longitude <= -122.0)
+        val queryChsTides = region.region == "BC / Gulf Islands" ||
+            (latitude >= 48.2 && longitude in -124.5..-122.4)
 
         val tidesDeferred = if (queryPugetOrCoast) {
             async { discoverStations(DiscoverySource.NOAA_TIDES_WA, forceRefresh = false).getOrElse { emptyList() } }
         } else {
             null
         }
-        val currentsDeferred = if (queryPugetOrCoast) {
+        val chsTidesDeferred = if (queryChsTides) {
+            async { discoverStations(DiscoverySource.CHS_TIDES_BC, forceRefresh = false).getOrElse { emptyList() } }
+        } else {
+            null
+        }
+        val currentsDeferred = if (queryPugetOrCoast || region.region == "BC / Gulf Islands") {
             async { discoverStations(DiscoverySource.NOAA_CURRENTS_WA, forceRefresh = false).getOrElse { emptyList() } }
         } else {
             null
@@ -327,7 +354,7 @@ class FishingRepository(
         PinStationMatcher.pairStations(
             latitude = latitude,
             longitude = longitude,
-            tideCandidates = tidesDeferred?.await().orEmpty(),
+            tideCandidates = tidesDeferred?.await().orEmpty() + chsTidesDeferred?.await().orEmpty(),
             currentCandidates = currentsDeferred?.await().orEmpty(),
             riverCandidates = riversDeferred?.await().orEmpty(),
             fallbackSpots = fallbackSpots
@@ -534,6 +561,11 @@ class FishingRepository(
         }
         val tidesDeferred = async {
             when {
+                ChsIwlsClient.isChsStationId(spot.noaaTideStationId) ->
+                    runCatching {
+                        chsIwlsClient.fetchTides(spot.noaaTideStationId!!, nowMs, days = FORECAST_DAYS + 1)
+                    }.getOrNull()
+                        ?: spot.harmonicStationKey?.let { harmonicTidePredictor.predict(it, nowMs, days = FORECAST_DAYS + 1) }
                 !spot.noaaTideStationId.isNullOrBlank() ->
                     runCatching { noaaCoopsClient.fetchTides(spot.noaaTideStationId, nowMs) }.getOrNull()
                         ?: spot.harmonicStationKey?.let { harmonicTidePredictor.predict(it, nowMs, days = FORECAST_DAYS + 1) }
@@ -550,7 +582,7 @@ class FishingRepository(
             }
         }
         val waterTempDeferred = async {
-            if (!spot.noaaTideStationId.isNullOrBlank()) {
+            if (!spot.noaaTideStationId.isNullOrBlank() && !ChsIwlsClient.isChsStationId(spot.noaaTideStationId)) {
                 noaaCoopsClient.fetchLatestWaterTemp(spot.noaaTideStationId)
             } else {
                 null

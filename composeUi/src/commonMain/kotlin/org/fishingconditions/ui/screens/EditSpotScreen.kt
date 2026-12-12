@@ -258,8 +258,8 @@ fun EditSpotScreen(
                         OutlinedTextField(
                             value = state.noaaTideStationId,
                             onValueChange = viewModel::updateNoaaTideStation,
-                            label = { Text("NOAA Tide ID") },
-                            placeholder = { Text("9447130") },
+                            label = { Text("Tide ID (NOAA or CHS:)") },
+                            placeholder = { Text("9447130 or CHS:07120") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -276,7 +276,7 @@ fun EditSpotScreen(
                         value = state.harmonicStationKey,
                         onValueChange = viewModel::updateHarmonicKey,
                         label = { Text("Offline Harmonic Key (Mexico / Intl)") },
-                        placeholder = { Text("cabo_san_lucas, san_jose_del_cabo, la_paz") },
+                        placeholder = { Text("cabo_san_lucas, east_cape, loreto, magdalena_bay") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )

@@ -42,7 +42,10 @@ object PinStationMatcher {
     private val harmonicAnchors = listOf(
         HarmonicAnchor("cabo_san_lucas", 22.88, -109.90),
         HarmonicAnchor("san_jose_del_cabo", 23.05, -109.68),
-        HarmonicAnchor("la_paz", 24.16, -110.32)
+        HarmonicAnchor("east_cape", 23.68, -109.69),
+        HarmonicAnchor("la_paz", 24.16, -110.32),
+        HarmonicAnchor("magdalena_bay", 24.79, -112.11),
+        HarmonicAnchor("loreto", 26.01, -111.34)
     )
 
     data class RegionSuggestion(
@@ -58,11 +61,14 @@ object PinStationMatcher {
     )
 
     fun inferRegion(latitude: Double, longitude: Double): RegionSuggestion = when {
+        latitude in 48.35..49.7 && longitude in -124.5..-122.4 &&
+            (latitude >= 49.0 || (latitude >= 48.35 && longitude <= -123.22)) ->
+            RegionSuggestion("BC / Gulf Islands", "America/Vancouver", WaterType.SALTWATER_INSHORE)
         latitude in 46.9..49.05 && longitude in -124.2..-122.05 ->
             RegionSuggestion("Puget Sound", "America/Los_Angeles", WaterType.SALTWATER_INSHORE)
         latitude in 46.1..48.6 && longitude in -125.5..-124.2 ->
             RegionSuggestion("Washington", "America/Los_Angeles", WaterType.SALTWATER_OFFSHORE)
-        latitude in 22.4..25.0 && longitude in -111.5..-109.0 ->
+        latitude in 22.4..26.8 && longitude in -113.0..-109.0 ->
             RegionSuggestion("Cabo San Lucas", "America/Mazatlan", WaterType.SALTWATER_OFFSHORE)
         latitude in 41.9..49.1 && longitude in -117.25..-111.0 -> {
             val tz = if (longitude < -116.0 && latitude > 45.4) "America/Los_Angeles" else "America/Boise"

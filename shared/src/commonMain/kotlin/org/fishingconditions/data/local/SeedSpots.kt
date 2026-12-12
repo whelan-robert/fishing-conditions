@@ -699,6 +699,119 @@ object SeedSpots {
             ),
             notes = "Cerralvo Channel & Espíritu Santo; watch winter El Norte NW winds.",
             sortOrder = 36
+        ),
+        FishingSpot(
+            id = "mx-east-cape",
+            name = "East Cape / Los Barriles",
+            region = "Cabo San Lucas",
+            waterType = WaterType.SALTWATER_OFFSHORE,
+            latitude = 23.680,
+            longitude = -109.690,
+            timeZoneId = "America/Mazatlan",
+            harmonicStationKey = "east_cape",
+            rules = SpotRules(
+                maxWindKnots = 16.0,
+                exposedWindArcs = listOf(CompassArc(340, 90)),
+                maxWaveFeet = 5.5,
+                warnWindAgainstTide = false
+            ),
+            notes = "Sea of Cortez marlin, roosterfish & dorado corridor; offline harmonic tides.",
+            sortOrder = 37
+        ),
+        FishingSpot(
+            id = "mx-loreto",
+            name = "Loreto / Isla Carmen",
+            region = "Cabo San Lucas",
+            waterType = WaterType.SALTWATER_OFFSHORE,
+            latitude = 26.012,
+            longitude = -111.340,
+            timeZoneId = "America/Mazatlan",
+            harmonicStationKey = "loreto",
+            rules = SpotRules(
+                maxWindKnots = 15.0,
+                exposedWindArcs = listOf(CompassArc(320, 60)),
+                maxWaveFeet = 5.0,
+                warnWindAgainstTide = false
+            ),
+            notes = "Isla Carmen & Danzante channel yellowtail/dorado; offline harmonic tides.",
+            sortOrder = 38
+        ),
+        FishingSpot(
+            id = "mx-magdalena-bay",
+            name = "Magdalena Bay / San Carlos",
+            region = "Cabo San Lucas",
+            waterType = WaterType.SALTWATER_OFFSHORE,
+            latitude = 24.790,
+            longitude = -112.110,
+            timeZoneId = "America/Mazatlan",
+            harmonicStationKey = "magdalena_bay",
+            rules = SpotRules(
+                maxWindKnots = 15.0,
+                exposedWindArcs = listOf(CompassArc(270, 350)),
+                maxWaveFeet = 6.0,
+                warnWindAgainstTide = false
+            ),
+            notes = "Pacific estero & offshore Ridge wahoo/tuna gateway; offline harmonic tides.",
+            sortOrder = 39
+        ),
+
+        // --- BC / Gulf Islands & San Juan Overlap (3 spots via CHS IWLS) ---
+        FishingSpot(
+            id = "bc-victoria-constance-bank",
+            name = "Victoria / Constance Bank",
+            region = "BC / Gulf Islands",
+            waterType = WaterType.SALTWATER_INSHORE,
+            latitude = 48.412,
+            longitude = -123.368,
+            timeZoneId = "America/Vancouver",
+            noaaTideStationId = "CHS:07120",
+            rules = SpotRules(
+                maxWindKnots = 15.0,
+                exposedWindArcs = listOf(CompassArc(230, 300), CompassArc(80, 140)),
+                maxWaveFeet = 4.0,
+                maxCurrentKnots = 3.5,
+                warnWindAgainstTide = true
+            ),
+            notes = "CHS Victoria Harbour (07120) tides; halibut & chinook drift off Victoria.",
+            sortOrder = 40
+        ),
+        FishingSpot(
+            id = "bc-sidney-haro-strait",
+            name = "Sidney / Haro Strait",
+            region = "BC / Gulf Islands",
+            waterType = WaterType.SALTWATER_INSHORE,
+            latitude = 48.650,
+            longitude = -123.395,
+            timeZoneId = "America/Vancouver",
+            noaaTideStationId = "CHS:07110",
+            rules = SpotRules(
+                maxWindKnots = 14.0,
+                exposedWindArcs = listOf(CompassArc(320, 45), CompassArc(120, 190)),
+                maxWaveFeet = 3.5,
+                maxCurrentKnots = 3.5,
+                warnWindAgainstTide = true
+            ),
+            notes = "CHS Patricia Bay / Sidney (07110) tides; San Juan & Gulf Islands overlap.",
+            sortOrder = 41
+        ),
+        FishingSpot(
+            id = "bc-sooke-otter-point",
+            name = "Sooke / Otter Point",
+            region = "BC / Gulf Islands",
+            waterType = WaterType.SALTWATER_INSHORE,
+            latitude = 48.359,
+            longitude = -123.812,
+            timeZoneId = "America/Vancouver",
+            noaaTideStationId = "CHS:07020",
+            rules = SpotRules(
+                maxWindKnots = 15.0,
+                exposedWindArcs = listOf(CompassArc(230, 300)),
+                maxWaveFeet = 4.5,
+                maxCurrentKnots = 3.5,
+                warnWindAgainstTide = true
+            ),
+            notes = "CHS Sooke (07020) tides; Strait of Juan de Fuca chinook & coho corridor.",
+            sortOrder = 42
         )
     )
 }

@@ -90,6 +90,8 @@ class StationDiscoveryViewModel(
                             "noaa-curr-${st.stationId}" in savedIds || st.stationId in savedCurrentIds
                         DiscoverySource.USGS_RIVERS_WA, DiscoverySource.USGS_RIVERS_ID ->
                             "usgs-${st.stationId}" in savedIds || st.stationId in savedUsgsIds
+                        DiscoverySource.CHS_TIDES_BC ->
+                            "chs-tide-${st.stationId.removePrefix("CHS:")}" in savedIds || st.stationId in savedTideIds
                     }
                     DiscoveredStationItem(station = st, isAlreadySaved = alreadySaved)
                 }

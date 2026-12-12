@@ -31,6 +31,31 @@ class HarmonicTidePredictorTest {
         }
     }
 
+    @Test
+    fun allBajaSurHarmonicStationsGenerateValidTides() {
+        val startMs = Instant.parse("2026-06-01T00:00:00Z").toEpochMilliseconds()
+        val keys = listOf(
+            "cabo_san_lucas",
+            "san_jose_del_cabo",
+            "la_paz",
+            "east_cape",
+            "loreto",
+            "magdalena_bay"
+        )
+        keys.forEach { key ->
+            val forecast = predictor.predict(key, startMs, days = 11)
+            assertNotNull(forecast, "Expected harmonic station $key")
+            assertEquals(265, forecast.hourlyPoints.size)
+            assertTrue(forecast.extremes.size in 30..52, "Unexpected extreme count for $key: ${forecast.extremes.size}")
+            for (i in 1 until forecast.extremes.size) {
+                assertTrue(
+                    forecast.extremes[i].isHigh != forecast.extremes[i - 1].isHigh,
+                    "Expected alternating extremes for $key"
+                )
+            }
+        }
+    }
+
     private fun assertEquals(expected: Int, actual: Int) {
         kotlin.test.assertEquals(expected, actual)
     }
