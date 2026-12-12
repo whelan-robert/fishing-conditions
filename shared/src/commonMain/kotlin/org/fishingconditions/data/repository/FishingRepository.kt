@@ -14,8 +14,13 @@ import org.fishingconditions.data.remote.UsgsWaterClient
 import org.fishingconditions.domain.engine.AstronomyEngine
 import org.fishingconditions.domain.engine.ConditionEvaluator
 import org.fishingconditions.domain.engine.HarmonicTidePredictor
+import org.fishingconditions.domain.model.AppBackupBundle
+import org.fishingconditions.domain.model.BackupCodec
+import org.fishingconditions.domain.model.BackupImportMode
+import org.fishingconditions.domain.model.BackupImportResult
 import org.fishingconditions.domain.model.DiscoveredStation
 import org.fishingconditions.domain.model.DiscoverySource
+import org.fishingconditions.domain.model.ExportedBackup
 import org.fishingconditions.domain.model.FishingSpot
 import org.fishingconditions.domain.model.SpotConditionsSnapshot
 import org.fishingconditions.domain.model.SpotRules
@@ -275,6 +280,82 @@ class FishingRepository(
     suspend fun updatePreferences(preferences: UserPreferences) {
         preferencesDao.upsert(preferences.toEntity())
     }
+
+    suspend fun exportBackup(): ExportedBackup {
+        ensureSeeded()
+        val nowMs = clock.now().toEpochMilliseconds()
+        val spots = spotDao.getAll().map { it.toDomain(json) }
+        val prefs = preferencesDao.get()?.toDomain() ?: UserPreferences()
+        val bundle = AppBackupBundle(
+            exportedAtEpochMs = nowMs,
+            preferences = prefs,
+            spots = spots
+        )
+        return ExportedBackup(
+            suggestedFileName = BackupCodec.suggestedFileName(nowMs),
+            jsonContent = BackupCodec.encode(bundle),
+            spotCount = spots.size
+        )
+    }
+
+    suspend fun importBackupJson(
+        rawJson: String,
+        mode: BackupImportMode
+    ): Result<BackupImportResult> {
+        val bundle = BackupCodec.decodeAndValidate(rawJson).getOrElse { err ->
+            return Result.failure(err)
+        }
+        val existingById = spotDao.getAll().map { it.toDomain(json) }.associateBy { it.id }
+        val incomingIds = bundle.spots.mapTo(mutableSetOf()) { it.id }
+
+        var addedCount = 0
+        var updatedCount = 0
+        bundle.spots.forEach { incoming ->
+            val previous = existingById[incoming.id]
+            if (previous == null) {
+                addedCount++
+            } else {
+                updatedCount++
+                if (spotNeedsForecastInvalidation(previous, incoming)) {
+                    cacheDao.deleteBySpotId(incoming.id)
+                }
+            }
+        }
+
+        var removedCount = 0
+        if (mode == BackupImportMode.REPLACE_ALL) {
+            existingById.keys.forEach { existingId ->
+                if (existingId !in incomingIds) {
+                    spotDao.deleteById(existingId)
+                    cacheDao.deleteBySpotId(existingId)
+                    removedCount++
+                }
+            }
+        }
+
+        spotDao.upsertAll(bundle.spots.map { it.toEntity(json) })
+        preferencesDao.upsert(bundle.preferences.toEntity())
+
+        return Result.success(
+            BackupImportResult(
+                totalImported = bundle.spots.size,
+                addedCount = addedCount,
+                updatedCount = updatedCount,
+                removedCount = removedCount
+            )
+        )
+    }
+
+    private fun spotNeedsForecastInvalidation(previous: FishingSpot, incoming: FishingSpot): Boolean =
+        previous.latitude != incoming.latitude ||
+            previous.longitude != incoming.longitude ||
+            previous.waterType != incoming.waterType ||
+            previous.timeZoneId != incoming.timeZoneId ||
+            previous.noaaTideStationId != incoming.noaaTideStationId ||
+            previous.noaaCurrentStationId != incoming.noaaCurrentStationId ||
+            previous.usgsSiteId != incoming.usgsSiteId ||
+            previous.harmonicStationKey != incoming.harmonicStationKey ||
+            previous.rules != incoming.rules
 
     suspend fun refreshAll(force: Boolean = false): List<Result<SpotConditionsSnapshot>> {
         ensureSeeded()

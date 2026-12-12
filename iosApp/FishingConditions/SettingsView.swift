@@ -1,5 +1,28 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import Shared
+
+struct BackupJsonDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+
+    var text: String
+
+    init(text: String = "{}") {
+        self.text = text
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents,
+              let decoded = String(data: data, encoding: .utf8) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        self.text = decoded
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
+    }
+}
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -12,8 +35,19 @@ struct SettingsView: View {
             tempUnit: .fahrenheit,
             heightUnit: .feet,
             pressureUnit: .inhg
-        )
+        ),
+        isBackupBusy: false,
+        backupStatusMessage: nil,
+        backupErrorMessage: nil
     )
+
+    @State private var exportDocument: BackupJsonDocument?
+    @State private var exportFilename = "fishing-conditions-backup.json"
+    @State private var isExporting = false
+    @State private var isImporting = false
+    @State private var pendingImportRaw: String?
+    @State private var pendingImportBundle: AppBackupBundle?
+    @State private var showImportModeDialog = false
 
     var body: some View {
         Form {
@@ -52,6 +86,46 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Backup & Transfer") {
+                Text("Export spots, Favorites, rules, and units to JSON to back up or move across Android, iPhone, and Desktop.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                if let status = uiState.backupStatusMessage {
+                    Text(status)
+                        .font(.footnote)
+                        .foregroundStyle(.green)
+                }
+                if let error = uiState.backupErrorMessage {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+
+                Button {
+                    Task {
+                        do {
+                            let exported = try await holder.viewModel.exportBackup()
+                            exportFilename = exported.suggestedFileName
+                            exportDocument = BackupJsonDocument(text: exported.jsonContent)
+                            isExporting = true
+                        } catch {
+                            holder.viewModel.reportBackupError(message: error.localizedDescription)
+                        }
+                    }
+                } label: {
+                    Label("Export (.json)", systemImage: "square.and.arrow.up")
+                }
+                .disabled(uiState.isBackupBusy)
+
+                Button {
+                    isImporting = true
+                } label: {
+                    Label("Import (.json)", systemImage: "square.and.arrow.down")
+                }
+                .disabled(uiState.isBackupBusy)
+            }
+
             Section("Local-First Storage") {
                 Text("All favorite spots, rules, preferences, and cached forecasts live locally in SQLite via Room KMP. No cloud backend is used.")
                     .font(.footnote)
@@ -74,6 +148,77 @@ struct SettingsView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") { dismiss() }
+            }
+        }
+        .fileExporter(
+            isPresented: $isExporting,
+            document: exportDocument,
+            contentType: .json,
+            defaultFilename: exportFilename
+        ) { result in
+            switch result {
+            case .success(let url):
+                holder.viewModel.reportExportSuccess(detail: "Exported backup to \(url.lastPathComponent).")
+            case .failure(let error):
+                holder.viewModel.reportBackupError(message: error.localizedDescription)
+            }
+            exportDocument = nil
+        }
+        .fileImporter(
+            isPresented: $isImporting,
+            allowedContentTypes: [.json]
+        ) { result in
+            switch result {
+            case .success(let url):
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer {
+                    if accessed { url.stopAccessingSecurityScopedResource() }
+                }
+                do {
+                    let raw = try String(contentsOf: url, encoding: .utf8)
+                    let preview = holder.viewModel.previewBackupJson(rawJson: raw)
+                    switch onEnum(of: preview) {
+                    case .valid(let valid):
+                        pendingImportRaw = raw
+                        pendingImportBundle = valid.bundle
+                        showImportModeDialog = true
+                    case .invalid(let invalid):
+                        holder.viewModel.reportBackupError(message: invalid.message)
+                    }
+                } catch {
+                    holder.viewModel.reportBackupError(message: "Unable to read backup file: \(error.localizedDescription)")
+                }
+            case .failure(let error):
+                holder.viewModel.reportBackupError(message: error.localizedDescription)
+            }
+        }
+        .confirmationDialog(
+            "Import Backup",
+            isPresented: $showImportModeDialog,
+            titleVisibility: .visible
+        ) {
+            Button("Merge (Recommended)") {
+                if let raw = pendingImportRaw {
+                    holder.viewModel.importBackupJson(rawJson: raw, mode: .merge)
+                }
+                pendingImportRaw = nil
+                pendingImportBundle = nil
+            }
+            Button("Replace All Spots", role: .destructive) {
+                if let raw = pendingImportRaw {
+                    holder.viewModel.importBackupJson(rawJson: raw, mode: .replaceAll)
+                }
+                pendingImportRaw = nil
+                pendingImportBundle = nil
+            }
+            Button("Cancel", role: .cancel) {
+                pendingImportRaw = nil
+                pendingImportBundle = nil
+            }
+        } message: {
+            if let bundle = pendingImportBundle {
+                let favs = bundle.spots.filter { $0.isFavorite }.count
+                Text("Found \(bundle.spots.count) fishing spot(s) (\(favs) favorite(s)) and unit preferences.")
             }
         }
         .task {
