@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,6 +63,8 @@ import kotlin.math.round
 fun SpotMapScreen(
     focusSpotId: String? = null,
     focusNonce: Int = 0,
+    clearPinNonce: Int = 0,
+    onEscapeWithoutPin: () -> Unit = {},
     showBackButton: Boolean = false,
     onBack: () -> Unit = {},
     onOpenSpotDetail: (String) -> Unit,
@@ -69,10 +72,21 @@ fun SpotMapScreen(
     viewModel: SpotMapViewModel = koinViewModel(key = "spot_map") { parametersOf(focusSpotId) }
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentDroppedPin by rememberUpdatedState(state.droppedPin)
 
     LaunchedEffect(focusSpotId, focusNonce) {
         if (focusSpotId != null) {
             viewModel.selectSpot(focusSpotId)
+        }
+    }
+
+    LaunchedEffect(clearPinNonce) {
+        if (clearPinNonce > 0) {
+            if (currentDroppedPin != null) {
+                viewModel.clearDroppedPin()
+            } else {
+                onEscapeWithoutPin()
+            }
         }
     }
 

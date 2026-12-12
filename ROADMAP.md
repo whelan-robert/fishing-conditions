@@ -33,7 +33,7 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 
 - [x] **iPad, iPhone Duo & iOS Polish:** Native `NavigationSplitView` / adaptive dual-screen layout for iPad and the new iPhone Duo foldable, plus optional iOS/Android home-screen Favorites widgets
 - [x] **Expanded Regional Coverage:** Canadian Hydrographic Service (CHS) tides for San Juan / Gulf Islands overlap and additional Baja Sur harmonic stations (East Cape, Loreto, Magdalena Bay)
-- [ ] **Desktop Ergonomics & Map Clustering:** Keyboard shortcuts (`⌘R`/`Ctrl+R` refresh, `⌘F` focus search, `Esc` close edit pane) and map pin clustering when zoomed out
+- [x] **Desktop Ergonomics & Map Clustering:** Keyboard shortcuts (`⌘R`/`Ctrl+R` refresh, `⌘F` focus search, `Esc` close edit pane) and map pin clustering when zoomed out
 
 ## P3 — Engineering Hardening & Open-Source Polish
 

@@ -76,9 +76,20 @@ struct SpotMapView: View {
         )
     )
     @State private var lastAppliedVersion: Int32 = -1
+    @State private var currentZoom: Double = 8.0
     @State private var pinDraftTarget: DroppedPinSheetTarget? = nil
     @State private var longPressHandled = false
     @State private var lastTouchPoint: CGPoint? = nil
+
+    private var clusteredItems: [MapPinItem] {
+        MapClusterEngine.shared.cluster(
+            spots: uiState.visibleSpots,
+            zoom: currentZoom,
+            clusterRadiusPx: MapClusterEngine.shared.DEFAULT_CLUSTER_RADIUS_PX,
+            maxClusterZoom: MapClusterEngine.shared.DEFAULT_MAX_CLUSTER_ZOOM,
+            tileSize: 256.0
+        )
+    }
 
     init(initialSpotId: String?) {
         self.initialSpotId = initialSpotId
@@ -91,23 +102,70 @@ struct SpotMapView: View {
         ZStack(alignment: .top) {
             MapReader { proxy in
                 Map(position: $cameraPosition) {
-                    ForEach(uiState.visibleSpots, id: \.spot.id) { item in
-                        let spot = item.spot
-                        let isFocused = spot.id == uiState.focusedSpotId
-                        let pinColor = colorFor(item.snapshot?.assessment.rating)
-                        Annotation(spot.name, coordinate: CLLocationCoordinate2D(latitude: spot.latitude, longitude: spot.longitude)) {
-                            Button {
-                                holder.viewModel.selectSpot(spotId: spot.id)
-                            } label: {
-                                Circle()
-                                    .fill(pinColor)
-                                    .frame(width: isFocused ? 22 : 15, height: isFocused ? 22 : 15)
-                                    .overlay(
-                                        Circle().stroke(spot.isFavorite ? Color.yellow : Color.white, lineWidth: isFocused ? 3 : 2)
+                    ForEach(clusteredItems, id: \.clusterKey) { pinItem in
+                        switch onEnum(of: pinItem) {
+                        case .cluster(let cluster):
+                            let clusterColor = colorFor(cluster.bestRating)
+                            Annotation("\(cluster.count) spots", coordinate: CLLocationCoordinate2D(latitude: cluster.latitude, longitude: cluster.longitude)) {
+                                Button {
+                                    let target = MapClusterEngine.shared.zoomTargetForCluster(
+                                        cluster: cluster,
+                                        currentZoom: currentZoom,
+                                        maxZoom: 15.0
                                     )
-                                    .shadow(radius: isFocused ? 4 : 1)
+                                    currentZoom = target.targetZoom
+                                    withAnimation {
+                                        cameraPosition = .region(
+                                            MKCoordinateRegion(
+                                                center: CLLocationCoordinate2D(
+                                                    latitude: target.centerLatitude,
+                                                    longitude: target.centerLongitude
+                                                ),
+                                                span: MKCoordinateSpan(
+                                                    latitudeDelta: target.latSpanDegrees,
+                                                    longitudeDelta: target.lonSpanDegrees
+                                                )
+                                            )
+                                        )
+                                    }
+                                } label: {
+                                    ZStack {
+                                        Circle()
+                                            .fill(clusterColor.opacity(0.24))
+                                            .frame(width: 42, height: 42)
+                                        Circle()
+                                            .fill(clusterColor)
+                                            .frame(width: 32, height: 32)
+                                            .overlay(
+                                                Circle().stroke(cluster.hasFavorite ? Color.yellow : Color.white, lineWidth: 2.5)
+                                            )
+                                        Text("\(cluster.count)")
+                                            .font(.caption.bold())
+                                            .foregroundStyle(.white)
+                                    }
+                                    .shadow(radius: 2)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
+
+                        case .single(let single):
+                            let spot = single.item.spot
+                            let isFocused = spot.id == uiState.focusedSpotId
+                            let pinColor = colorFor(single.item.snapshot?.assessment.rating)
+                            Annotation(spot.name, coordinate: CLLocationCoordinate2D(latitude: spot.latitude, longitude: spot.longitude)) {
+                                Button {
+                                    holder.viewModel.selectSpot(spotId: spot.id)
+                                } label: {
+                                    Circle()
+                                        .fill(pinColor)
+                                        .frame(width: isFocused ? 22 : 15, height: isFocused ? 22 : 15)
+                                        .overlay(
+                                            Circle().stroke(spot.isFavorite ? Color.yellow : Color.white, lineWidth: isFocused ? 3 : 2)
+                                        )
+                                        .shadow(radius: isFocused ? 4 : 1)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
 
@@ -129,6 +187,13 @@ struct SpotMapView: View {
                     }
                 }
                 .ignoresSafeArea(edges: .bottom)
+                .onMapCameraChange(frequency: .onEnd) { context in
+                    let lonDelta = max(context.region.span.longitudeDelta, 0.0005)
+                    let estimatedZoom = max(3.0, min(16.0, log2(360.0 / lonDelta)))
+                    if abs(estimatedZoom - currentZoom) >= 0.25 {
+                        currentZoom = estimatedZoom
+                    }
+                }
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 0, coordinateSpace: .local)
                         .onChanged { value in
@@ -248,6 +313,7 @@ struct SpotMapView: View {
                 uiState = state
                 if let target = state.cameraTarget, target.version != lastAppliedVersion {
                     lastAppliedVersion = target.version
+                    currentZoom = target.zoom
                     let delta = max(0.08, 360.0 / pow(2.0, target.zoom))
                     withAnimation {
                         cameraPosition = .region(
@@ -392,5 +458,16 @@ private struct DroppedPinMapCard: View {
         .background(.ultraThickMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(radius: 6)
+    }
+}
+
+private extension MapPinItem {
+    var clusterKey: String {
+        switch onEnum(of: self) {
+        case .single(let single):
+            return "s:\(single.item.spot.id)"
+        case .cluster(let cluster):
+            return cluster.id
+        }
     }
 }

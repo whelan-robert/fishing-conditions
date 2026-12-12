@@ -47,9 +47,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,9 +70,24 @@ import org.koin.compose.viewmodel.koinViewModel
 fun StationDiscoveryScreen(
     showBackButton: Boolean = false,
     onBack: () -> Unit = {},
+    refreshNonce: Int = 0,
+    focusSearchNonce: Int = 0,
     viewModel: StationDiscoveryViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(refreshNonce) {
+        if (refreshNonce > 0) {
+            viewModel.refreshCurrentSource()
+        }
+    }
+
+    LaunchedEffect(focusSearchNonce) {
+        if (focusSearchNonce > 0) {
+            searchFocusRequester.requestFocus()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -160,6 +179,7 @@ fun StationDiscoveryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .focusRequester(searchFocusRequester)
                 )
 
                 Row(

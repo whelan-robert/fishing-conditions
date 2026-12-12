@@ -45,10 +45,16 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.fishingconditions.domain.engine.MapClusterEngine
+import org.fishingconditions.domain.engine.MapPinItem
 import org.fishingconditions.domain.engine.SlippyTileMath
 import org.fishingconditions.domain.model.ConditionRating
 import org.fishingconditions.domain.model.DroppedPin
@@ -95,10 +101,14 @@ actual fun PlatformInteractiveMap(
     }
 
     val tileBitmaps = remember { mutableStateMapOf<String, ImageBitmap>() }
+    val textMeasurer = rememberTextMeasurer()
     val orderedSpots = remember(spots, focusedSpotId) {
         spots.sortedBy { it.spot.id == focusedSpotId }
     }
-    val currentSpots by rememberUpdatedState(orderedSpots)
+    val clusteredItems = remember(orderedSpots, zoom) {
+        MapClusterEngine.cluster(orderedSpots, zoom)
+    }
+    val currentClusteredItems by rememberUpdatedState(clusteredItems)
     val currentOnSelectSpot by rememberUpdatedState(onSelectSpot)
     val currentOnDropPin by rememberUpdatedState(onDropPin)
 
@@ -110,7 +120,7 @@ actual fun PlatformInteractiveMap(
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val heightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-        val tapRadiusPx = with(density) { 24.dp.toPx() }
+        val tapRadiusPx = with(density) { 26.dp.toPx() }
 
         val tileZoom = zoom.toInt().coerceIn(MIN_ZOOM.toInt(), MAX_ZOOM.toInt())
         val scaleFromTileZoom = 2.0.pow(zoom - tileZoom)
@@ -209,12 +219,12 @@ actual fun PlatformInteractiveMap(
                         onTap = { tapOffset ->
                             val curWorld = SlippyTileMath.latLonToWorldPixel(centerLat, centerLon, zoom, TILE_SIZE_PX)
                             val curWorldW = TILE_SIZE_PX * 2.0.pow(zoom)
-                            var hitId: String? = null
+                            var hitPin: MapPinItem? = null
                             var bestDist = Double.MAX_VALUE
-                            currentSpots.forEach { item ->
+                            currentClusteredItems.forEach { item ->
                                 val pt = SlippyTileMath.latLonToWorldPixel(
-                                    item.spot.latitude,
-                                    item.spot.longitude,
+                                    item.latitude,
+                                    item.longitude,
                                     zoom,
                                     TILE_SIZE_PX
                                 )
@@ -226,10 +236,23 @@ actual fun PlatformInteractiveMap(
                                 val d = hypot((tapOffset.x - sx).toDouble(), (tapOffset.y - sy).toDouble())
                                 if (d <= tapRadiusPx && d <= bestDist) {
                                     bestDist = d
-                                    hitId = item.spot.id
+                                    hitPin = item
                                 }
                             }
-                            hitId?.let(currentOnSelectSpot)
+                            when (val selected = hitPin) {
+                                is MapPinItem.Single -> currentOnSelectSpot(selected.item.spot.id)
+                                is MapPinItem.Cluster -> {
+                                    val target = MapClusterEngine.zoomTargetForCluster(
+                                        cluster = selected,
+                                        currentZoom = zoom,
+                                        maxZoom = MAX_ZOOM
+                                    )
+                                    centerLat = target.centerLatitude.coerceIn(-85.0, 85.0)
+                                    centerLon = target.centerLongitude
+                                    zoom = target.targetZoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
+                                }
+                                null -> Unit
+                            }
                         }
                     )
                 }
@@ -254,39 +277,87 @@ actual fun PlatformInteractiveMap(
                 }
             }
 
-            orderedSpots.forEach { item ->
-                val spot = item.spot
-                val isFocused = spot.id == focusedSpotId
-                val pos = spotScreenOffset(spot.latitude, spot.longitude)
-                if (pos.x < -40f || pos.x > size.width + 40f || pos.y < -40f || pos.y > size.height + 40f) {
+            clusteredItems.forEach { pinItem ->
+                val pos = spotScreenOffset(pinItem.latitude, pinItem.longitude)
+                if (pos.x < -48f || pos.x > size.width + 48f || pos.y < -48f || pos.y > size.height + 48f) {
                     return@forEach
                 }
 
-                val pinColor = when (item.snapshot?.assessment?.rating) {
-                    ConditionRating.GOOD -> MaritimeColors.GoodGreen
-                    ConditionRating.FAIR -> MaritimeColors.FairAmber
-                    ConditionRating.POOR -> MaritimeColors.PoorRed
-                    null -> MaritimeColors.MarineTeal
-                }
-                val borderColor = if (spot.isFavorite) Color(0xFFF59E0B) else Color.White
+                when (pinItem) {
+                    is MapPinItem.Cluster -> {
+                        val clusterColor = when (pinItem.bestRating) {
+                            ConditionRating.GOOD -> MaritimeColors.GoodGreen
+                            ConditionRating.FAIR -> MaritimeColors.FairAmber
+                            ConditionRating.POOR -> MaritimeColors.PoorRed
+                            null -> MaritimeColors.MarineTeal
+                        }
+                        val borderColor = if (pinItem.hasFavorite) Color(0xFFF59E0B) else Color.White
+                        val outerRadius = 18.dp.toPx()
+                        val innerRadius = 15.dp.toPx()
 
-                if (isFocused) {
-                    drawCircle(
-                        color = Color(0x550284C7),
-                        radius = 24.dp.toPx(),
-                        center = pos
-                    )
+                        drawCircle(
+                            color = clusterColor.copy(alpha = 0.24f),
+                            radius = 23.dp.toPx(),
+                            center = pos
+                        )
+                        drawCircle(color = borderColor, radius = outerRadius, center = pos)
+                        drawCircle(
+                            color = Color.Black.copy(alpha = 0.25f),
+                            radius = outerRadius,
+                            center = pos,
+                            style = Stroke(width = 1.5f)
+                        )
+                        drawCircle(color = clusterColor, radius = innerRadius, center = pos)
+
+                        val label = pinItem.count.toString()
+                        val textLayout = textMeasurer.measure(
+                            text = label,
+                            style = TextStyle(
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        drawText(
+                            textLayoutResult = textLayout,
+                            topLeft = Offset(
+                                x = pos.x - textLayout.size.width / 2f,
+                                y = pos.y - textLayout.size.height / 2f
+                            )
+                        )
+                    }
+
+                    is MapPinItem.Single -> {
+                        val item = pinItem.item
+                        val spot = item.spot
+                        val isFocused = spot.id == focusedSpotId
+                        val pinColor = when (item.snapshot?.assessment?.rating) {
+                            ConditionRating.GOOD -> MaritimeColors.GoodGreen
+                            ConditionRating.FAIR -> MaritimeColors.FairAmber
+                            ConditionRating.POOR -> MaritimeColors.PoorRed
+                            null -> MaritimeColors.MarineTeal
+                        }
+                        val borderColor = if (spot.isFavorite) Color(0xFFF59E0B) else Color.White
+
+                        if (isFocused) {
+                            drawCircle(
+                                color = Color(0x550284C7),
+                                radius = 24.dp.toPx(),
+                                center = pos
+                            )
+                        }
+                        val outerRadius = if (isFocused) 13.dp.toPx() else 9.dp.toPx()
+                        val innerRadius = if (isFocused) 9.5.dp.toPx() else 6.5.dp.toPx()
+                        drawCircle(color = borderColor, radius = outerRadius, center = pos)
+                        drawCircle(
+                            color = Color.Black.copy(alpha = 0.25f),
+                            radius = outerRadius,
+                            center = pos,
+                            style = Stroke(width = 1.5f)
+                        )
+                        drawCircle(color = pinColor, radius = innerRadius, center = pos)
+                    }
                 }
-                val outerRadius = if (isFocused) 13.dp.toPx() else 9.dp.toPx()
-                val innerRadius = if (isFocused) 9.5.dp.toPx() else 6.5.dp.toPx()
-                drawCircle(color = borderColor, radius = outerRadius, center = pos)
-                drawCircle(
-                    color = Color.Black.copy(alpha = 0.25f),
-                    radius = outerRadius,
-                    center = pos,
-                    style = Stroke(width = 1.5f)
-                )
-                drawCircle(color = pinColor, radius = innerRadius, center = pos)
             }
 
             droppedPin?.let { pin ->

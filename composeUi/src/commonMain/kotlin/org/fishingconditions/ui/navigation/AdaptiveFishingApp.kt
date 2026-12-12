@@ -27,6 +27,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +41,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowWidthSizeClass
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import org.fishingconditions.ui.platform.PlatformBackHandler
 import org.fishingconditions.ui.screens.EditSpotScreen
 import org.fishingconditions.ui.screens.SettingsScreen
@@ -61,7 +65,9 @@ enum class AppDestination(
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun AdaptiveFishingApp() {
+fun AdaptiveFishingApp(
+    shortcutEvents: Flow<AppShortcut> = emptyFlow()
+) {
     val adaptiveInfo = currentWindowAdaptiveInfo()
     val isCompactWidth = adaptiveInfo.windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.COMPACT
 
@@ -77,6 +83,52 @@ fun AdaptiveFishingApp() {
     var editSessionNonce by rememberSaveable { mutableIntStateOf(0) }
     var mapFocusSpotId by rememberSaveable { mutableStateOf<String?>(null) }
     var mapFocusNonce by rememberSaveable { mutableIntStateOf(0) }
+    var spotsRefreshNonce by rememberSaveable { mutableIntStateOf(0) }
+    var detailRefreshNonce by rememberSaveable { mutableIntStateOf(0) }
+    var discoverRefreshNonce by rememberSaveable { mutableIntStateOf(0) }
+    var spotsSearchFocusNonce by rememberSaveable { mutableIntStateOf(0) }
+    var discoverSearchFocusNonce by rememberSaveable { mutableIntStateOf(0) }
+    var clearPinNonce by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(shortcutEvents) {
+        shortcutEvents.collect { shortcut ->
+            when (shortcut) {
+                AppShortcut.REFRESH -> when (currentDestination) {
+                    AppDestination.SPOTS -> {
+                        spotsRefreshNonce += 1
+                        val detailVisible = isDualPane ||
+                            navigator.currentDestination?.pane == ListDetailPaneScaffoldRole.Detail
+                        val hasActiveSpot = (navigator.currentDestination
+                            ?.takeIf { it.pane == ListDetailPaneScaffoldRole.Detail }
+                            ?.contentKey ?: selectedSpotId) != null
+                        if (detailVisible && hasActiveSpot) {
+                            detailRefreshNonce += 1
+                        }
+                    }
+                    AppDestination.DISCOVER -> discoverRefreshNonce += 1
+                    AppDestination.MAP, AppDestination.SETTINGS -> Unit
+                }
+
+                AppShortcut.FOCUS_SEARCH -> when (currentDestination) {
+                    AppDestination.SPOTS -> spotsSearchFocusNonce += 1
+                    AppDestination.DISCOVER -> discoverSearchFocusNonce += 1
+                    AppDestination.MAP, AppDestination.SETTINGS -> Unit
+                }
+
+                AppShortcut.ESCAPE -> when (currentDestination) {
+                    AppDestination.SPOTS -> {
+                        if (navigator.canNavigateBack()) {
+                            scope.launch { navigator.navigateBack() }
+                        }
+                    }
+                    AppDestination.MAP -> clearPinNonce += 1
+                    AppDestination.DISCOVER, AppDestination.SETTINGS -> {
+                        currentDestination = AppDestination.SPOTS
+                    }
+                }
+            }
+        }
+    }
 
     val hideSuiteOnCompactSubPane = isCompactWidth &&
         currentDestination == AppDestination.SPOTS &&
@@ -164,7 +216,9 @@ fun AdaptiveFishingApp() {
                                 },
                                 onSettingsClick = {
                                     currentDestination = AppDestination.SETTINGS
-                                }
+                                },
+                                refreshNonce = spotsRefreshNonce,
+                                focusSearchNonce = spotsSearchFocusNonce
                             )
                         }
                     },
@@ -196,7 +250,8 @@ fun AdaptiveFishingApp() {
                                             mapFocusSpotId = activeSpotId
                                             mapFocusNonce++
                                             currentDestination = AppDestination.MAP
-                                        }
+                                        },
+                                        refreshNonce = detailRefreshNonce
                                     )
                                 }
                             } else {
@@ -235,6 +290,10 @@ fun AdaptiveFishingApp() {
                 SpotMapScreen(
                     focusSpotId = mapFocusSpotId,
                     focusNonce = mapFocusNonce,
+                    clearPinNonce = clearPinNonce,
+                    onEscapeWithoutPin = {
+                        currentDestination = AppDestination.SPOTS
+                    },
                     showBackButton = false,
                     onOpenSpotDetail = { spotId ->
                         selectedSpotId = spotId
@@ -257,7 +316,11 @@ fun AdaptiveFishingApp() {
             }
 
             AppDestination.DISCOVER -> {
-                StationDiscoveryScreen(showBackButton = false)
+                StationDiscoveryScreen(
+                    showBackButton = false,
+                    refreshNonce = discoverRefreshNonce,
+                    focusSearchNonce = discoverSearchFocusNonce
+                )
             }
 
             AppDestination.SETTINGS -> {

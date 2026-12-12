@@ -51,8 +51,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -84,9 +87,24 @@ fun SpotListScreen(
     onDiscoverClick: () -> Unit,
     onOpenMap: (String?) -> Unit,
     onSettingsClick: () -> Unit,
+    refreshNonce: Int = 0,
+    focusSearchNonce: Int = 0,
     viewModel: SpotListViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(refreshNonce) {
+        if (refreshNonce > 0) {
+            viewModel.refreshVisible(force = true)
+        }
+    }
+
+    LaunchedEffect(focusSearchNonce) {
+        if (focusSearchNonce > 0) {
+            searchFocusRequester.requestFocus()
+        }
+    }
 
     LaunchedEffect(state.filteredSpots, selectedSpotId) {
         if (selectedSpotId == null) {
@@ -190,6 +208,7 @@ fun SpotListScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .focusRequester(searchFocusRequester)
             )
 
             Row(

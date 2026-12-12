@@ -15,7 +15,10 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import org.fishingconditions.di.platformModule
 import org.fishingconditions.di.sharedModule
 import org.fishingconditions.ui.navigation.AdaptiveFishingApp
+import org.fishingconditions.ui.navigation.AppShortcut
+import org.fishingconditions.ui.navigation.mapKeyEventToAppShortcut
 import org.fishingconditions.ui.theme.FishingConditionsTheme
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.jetbrains.skia.Image as SkiaImage
 import org.koin.compose.KoinContext
 import org.koin.core.context.GlobalContext
@@ -43,6 +46,7 @@ fun main() {
         val vmStoreOwner = remember { DesktopViewModelStoreOwner() }
         val windowState = rememberWindowState(width = 1320.dp, height = 860.dp)
         val iconPainter = remember { loadWindowIconPainter() }
+        val shortcutFlow = remember { MutableSharedFlow<AppShortcut>(extraBufferCapacity = 8) }
 
         Window(
             onCloseRequest = {
@@ -51,7 +55,16 @@ fun main() {
             },
             state = windowState,
             title = "Fishing Conditions",
-            icon = iconPainter
+            icon = iconPainter,
+            onPreviewKeyEvent = { event ->
+                val shortcut = mapKeyEventToAppShortcut(event)
+                if (shortcut != null) {
+                    shortcutFlow.tryEmit(shortcut)
+                    true
+                } else {
+                    false
+                }
+            }
         ) {
             LaunchedEffect(window) {
                 window.minimumSize = Dimension(420, 640)
@@ -60,7 +73,7 @@ fun main() {
             KoinContext {
                 CompositionLocalProvider(LocalViewModelStoreOwner provides vmStoreOwner) {
                     FishingConditionsTheme {
-                        AdaptiveFishingApp()
+                        AdaptiveFishingApp(shortcutEvents = shortcutFlow)
                     }
                 }
             }

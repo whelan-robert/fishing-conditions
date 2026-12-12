@@ -48,7 +48,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -101,12 +104,19 @@ fun SpotDetailScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onOpenMap: () -> Unit,
+    refreshNonce: Int = 0,
     viewModel: SpotDetailViewModel = koinViewModel(key = spotId) { parametersOf(spotId) }
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val spot = state.spot
     val snapshot = state.snapshot
     val prefs = state.preferences
+
+    LaunchedEffect(refreshNonce) {
+        if (refreshNonce > 0) {
+            viewModel.refresh(force = true)
+        }
+    }
 
     Scaffold(
         topBar = {
