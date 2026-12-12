@@ -5,10 +5,16 @@ import Shared
 struct SpotListView: View {
     @Binding var selectedSpotId: String?
     let isRegularWidth: Bool
+    let debugScreenshotRoute: String?
 
-    init(selectedSpotId: Binding<String?> = .constant(nil), isRegularWidth: Bool = false) {
+    init(
+        selectedSpotId: Binding<String?> = .constant(nil),
+        isRegularWidth: Bool = false,
+        debugScreenshotRoute: String? = nil
+    ) {
         self._selectedSpotId = selectedSpotId
         self.isRegularWidth = isRegularWidth
+        self.debugScreenshotRoute = debugScreenshotRoute
     }
 
     @StateObject private var holder = ViewModelStoreHolder {
@@ -190,6 +196,13 @@ struct SpotListView: View {
             }
         }
         .task {
+            #if DEBUG
+            if debugScreenshotRoute == "map" && mapSheetTarget == nil {
+                mapSheetTarget = MapSheetTarget(spotId: "puget-point-defiance")
+            } else if debugScreenshotRoute == "discover" && !showDiscover {
+                showDiscover = true
+            }
+            #endif
             for await state in holder.viewModel.uiState {
                 uiState = state
                 if isRegularWidth, selectedSpotId == nil, let firstId = state.filteredSpots.first?.spot.id {

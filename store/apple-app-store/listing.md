@@ -55,11 +55,13 @@
 No login or account is required. All 36+ built-in Puget Sound, Washington, Idaho, and Cabo San Lucas locations load locally from bundled SQLite storage and fetch live public data directly from Open-Meteo, NOAA CO-OPS, USGS Water Services, and api.weather.gov. Cabo San Lucas tides also compute offline via built-in harmonic constituents.
 ```
 
-## Release Archive Steps (Xcode / Device)
+## Release Archive & Screenshot Assets
+- **6.9" iPhone Screenshots Checked In (`store/apple-app-store/screenshots/iphone-6.9/`):** 5 × `1320×2868` PNGs (Favorites list, Puget Sound Detail, Cabo San Lucas Detail, Interactive Nautical Map, Discover Stations).
+- **13" iPad Screenshots Checked In (`store/apple-app-store/screenshots/ipad-13/`):** 4 × `2064×2752` PNGs (`NavigationSplitView` Puget Sound w/ Relative Buoy Map, `NavigationSplitView` Cabo San Lucas, Interactive Nautical Map, Discover Stations).
 1. Set signing Team & provisioning profile in Xcode (or `xcodebuild -allowProvisioningUpdates`).
 2. Regenerate project and archive:
    ```bash
    cd iosApp && xcodegen generate
    xcodebuild -project FishingConditions.xcodeproj -scheme FishingConditions -configuration Release -sdk iphoneos -archivePath build/FishingConditions.xcarchive archive
    ```
-3. Capture required 6.9" iPhone (`1320×2868` / `1290×2796`) screenshots from Xcode Simulator (`iPhone 18 Pro Max` / `iPhone 17 Pro Max`) for App Store Connect upload.
+3. Upload the checked-in `iphone-6.9` (`1320×2868`) and `ipad-13` (`2064×2752`) screenshot sets into App Store Connect.

@@ -15,11 +15,11 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 - [x] **Privacy Policy, Support & Safety Disclaimer (`fishingconditions.org`)** — [#8](https://github.com/whelan-robert/fishing-conditions/issues/8)
   - Published `https://fishingconditions.org/privacy` & `https://fishingconditions.org/support`, plus in-app Marine & Weather Safety Notices
 - [ ] **Google Play Store Submission (`org.fishingconditions.android`)** — [#9](https://github.com/whelan-robert/fishing-conditions/issues/9)
-  - Checked in: `androidApp/proguard-rules.pro` (hardened for Ktor/Room/WorkManager/Widget), R8 `.aab` config, `scripts/create-android-keystore.sh`, `store/google-play/icon-512.png`, `store/google-play/feature-graphic-1024x500.png`, updated `store/google-play/listing.md`
-  - Remaining: generate upload keystore, capture tablet screenshots, Play Console declarations & closed testing rollout
+  - Checked in: `androidApp/proguard-rules.pro` (hardened for Ktor/Room/WorkManager/Widget), R8 `.aab` config, `scripts/create-android-keystore.sh`, `store/google-play/icon-512.png`, `store/google-play/feature-graphic-1024x500.png`, `store/google-play/screenshots/phone/` (6 × `1344×2992`), `store/google-play/screenshots/tablet-10in/` (4 × `1920×1200`), updated `store/google-play/listing.md`
+  - Remaining: generate upload keystore, Play Console declarations & closed testing rollout
 - [ ] **Apple App Store Submission (`org.fishingconditions.ios`)** — [#10](https://github.com/whelan-robert/fishing-conditions/issues/10)
-  - Checked in: `iosApp/FishingConditions/PrivacyInfo.xcprivacy` + `FishingConditionsWidget/PrivacyInfo.xcprivacy`, App Group (`group.org.fishingconditions.ios`) `.entitlements`, `ITSAppUsesNonExemptEncryption = NO` & Release `iosArm64` config in `iosApp/project.yml`, updated `store/apple-app-store/listing.md`
-  - Remaining: Apple Developer signing profile (`group.org.fishingconditions.ios`), `iosArm64` TestFlight archive, required 6.9" iPhone/iPad screenshots & App Store Connect submission
+  - Checked in: `iosApp/FishingConditions/PrivacyInfo.xcprivacy` + `FishingConditionsWidget/PrivacyInfo.xcprivacy`, App Group (`group.org.fishingconditions.ios`) `.entitlements`, `ITSAppUsesNonExemptEncryption = NO` & Release `iosArm64` config in `iosApp/project.yml`, `store/apple-app-store/screenshots/iphone-6.9/` (5 × `1320×2868`), `store/apple-app-store/screenshots/ipad-13/` (4 × `2064×2752`), updated `store/apple-app-store/listing.md`
+  - Remaining: Apple Developer signing profile (`group.org.fishingconditions.ios`), `iosArm64` TestFlight archive & App Store Connect submission
 
 ## P1 — High-Value Angler Features
 

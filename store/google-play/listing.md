@@ -54,7 +54,8 @@ Forecasts, tide/current predictions, and ratings are informational trip-planning
 - **Generated Assets Checked Into Repo:**
   - `store/google-play/icon-512.png` (`512×512` PNG)
   - `store/google-play/feature-graphic-1024x500.png` (`1024×500` PNG)
-  - Existing mobile screenshot baseline: `website/assets/android-preview.jpg` *(capture 4–8 full-resolution Pixel phone & tablet frames before final upload)*
+  - Phone screenshot set (`store/google-play/screenshots/phone/`, 6 × `1344×2992` Pixel 11 Pro XL PNGs): Favorites list, Outlook & Daylight Windows, Temperature/Rain/Tide Charts, Live Buoy Relative Map, Interactive Nautical Map, Discover Stations
+  - 10" Tablet screenshot set (`store/google-play/screenshots/tablet-10in/`, 4 × `1920×1200` adaptive dual-pane PNGs): Dual-Pane Outlook, Nautical Map, Multi-Column Station Discovery, Units/Alerts/Backup
 
 ## Building the Release `.aab`
 Set upload keystore environment variables and run:
