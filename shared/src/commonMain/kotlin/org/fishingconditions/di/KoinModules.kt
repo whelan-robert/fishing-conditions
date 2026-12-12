@@ -2,6 +2,7 @@ package org.fishingconditions.di
 
 import org.fishingconditions.data.local.AppDatabase
 import org.fishingconditions.data.remote.NoaaCoopsClient
+import org.fishingconditions.data.remote.NoaaNdbcClient
 import org.fishingconditions.data.remote.NwsAlertsClient
 import org.fishingconditions.data.remote.OpenMeteoClient
 import org.fishingconditions.data.remote.UsgsWaterClient
@@ -29,6 +30,7 @@ val sharedModule = module {
 
     single { OpenMeteoClient(get()) }
     single { NoaaCoopsClient(get()) }
+    single { NoaaNdbcClient(get()) }
     single { UsgsWaterClient(get()) }
     single { NwsAlertsClient(get()) }
 
@@ -47,6 +49,7 @@ val sharedModule = module {
             preferencesDao = get(),
             openMeteoClient = get(),
             noaaCoopsClient = get(),
+            noaaNdbcClient = get(),
             usgsWaterClient = get(),
             nwsAlertsClient = get(),
             astronomyEngine = get(),

@@ -184,6 +184,24 @@ data class ConditionAssessment(
 )
 
 @Serializable
+data class BuoyObservation(
+    val stationId: String,
+    val stationName: String,
+    val distanceKm: Double,
+    val observedAtEpochMs: Long,
+    val waveHeightFt: Double? = null,
+    val dominantPeriodSec: Double? = null,
+    val averagePeriodSec: Double? = null,
+    val waveDirectionDeg: Int? = null,
+    val windKnots: Double? = null,
+    val windGustKnots: Double? = null,
+    val windDirectionDeg: Int? = null,
+    val waterTempF: Double? = null,
+    val airTempF: Double? = null,
+    val pressureHpa: Double? = null
+)
+
+@Serializable
 data class SpotConditionsSnapshot(
     val spotId: String,
     val fetchedAtEpochMs: Long,
@@ -196,7 +214,8 @@ data class SpotConditionsSnapshot(
     val waterTempF: Double?,
     val astronomy: List<AstronomyDay>,
     val assessment: ConditionAssessment,
-    val weatherSchemaVersion: Int = 1
+    val weatherSchemaVersion: Int = 1,
+    val buoy: BuoyObservation? = null
 )
 
 data class SpotWithConditions(

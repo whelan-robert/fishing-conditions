@@ -43,6 +43,8 @@ struct SpotDetailView: View {
                 let dayTidePoints = snapshot.tides?.hourlyPoints.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
                 let dayTideExtremes = snapshot.tides?.extremes.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
                 let dayCurrents = snapshot.currents?.events.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
+                let dayMarine = snapshot.marine.filter { $0.epochMs >= dayStartMs && $0.epochMs < dayEndMs }
+                let currentMarine = dayMarine.min { abs($0.epochMs - nowMs) < abs($1.epochMs - nowMs) }
                 let selectedAstro = snapshot.astronomy.indices.contains(Int(uiState.selectedDayIndex))
                     ? snapshot.astronomy[Int(uiState.selectedDayIndex)]
                     : snapshot.astronomy.first
@@ -312,6 +314,120 @@ struct SpotDetailView: View {
                                         Text("\(UnitFormatter.shared.formatLocalTime(epochMs: ev.epochMs, timeZoneId: spot.timeZoneId)) • \(spd)")
                                     }
                                     .font(.subheadline)
+                                }
+                            }
+                        }
+                    }
+
+                    // Waves, Swell & Live NDBC Buoy
+                    let hasMarineModel = currentMarine != nil &&
+                        (currentMarine?.waveHeightFt != nil || currentMarine?.swellHeightFt != nil)
+                    let liveBuoy = uiState.selectedDayIndex == 0 ? snapshot.buoy : nil
+                    if spot.isSaltwater && (hasMarineModel || liveBuoy != nil) {
+                        GroupBox("Waves, Swell & Live Buoy") {
+                            VStack(alignment: .leading, spacing: 10) {
+                                if let m = currentMarine, hasMarineModel {
+                                    HStack(alignment: .top, spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Combined Wave")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            Text(m.waveHeightFt.map { UnitFormatter.shared.formatHeight(feet: $0.doubleValue, unit: prefs.heightUnit, decimals: 1) } ?? "—")
+                                                .font(.subheadline.bold())
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Primary Swell")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            let swHt = m.swellHeightFt.map { UnitFormatter.shared.formatHeight(feet: $0.doubleValue, unit: prefs.heightUnit, decimals: 1) } ?? "—"
+                                            let swPer = m.swellPeriodSec.map { " @ \(Int($0.doubleValue.rounded()))s" } ?? ""
+                                            let swDir = m.swellDirectionDeg.map { " \(UnitFormatter.shared.compassCardinal(deg: $0.int32Value))" } ?? ""
+                                            Text("\(swHt)\(swPer)\(swDir)")
+                                                .font(.subheadline.weight(.semibold))
+                                                .lineLimit(1)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                                        VStack(alignment: .trailing, spacing: 2) {
+                                            Text("Water Temp")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            Text(snapshot.waterTempF.map { UnitFormatter.shared.formatTemp(tempF: $0.doubleValue, unit: prefs.tempUnit) } ?? "—")
+                                                .font(.subheadline.bold())
+                                        }
+                                    }
+                                }
+
+                                if let buoy = liveBuoy {
+                                    if hasMarineModel {
+                                        Divider()
+                                    }
+                                    HStack {
+                                        Label("LIVE BUOY • NDBC \(buoy.stationId)", systemImage: "dot.radiowaves.left.and.right")
+                                            .font(.caption.bold())
+                                            .foregroundStyle(.teal)
+                                        Spacer()
+                                        Text("\(Int(buoy.distanceKm.rounded())) km • \(UnitFormatter.shared.formatRelativeAge(fetchedAtEpochMs: buoy.observedAtEpochMs, nowEpochMs: nowMs))")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Text(buoy.stationName)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+
+                                    HStack(alignment: .top, spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Measured Wave")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            Text(buoy.waveHeightFt.map { UnitFormatter.shared.formatHeight(feet: $0.doubleValue, unit: prefs.heightUnit, decimals: 1) } ?? "—")
+                                                .font(.subheadline.bold())
+                                            let subWave = [
+                                                buoy.dominantPeriodSec.map { "\(Int($0.doubleValue.rounded()))s" },
+                                                buoy.waveDirectionDeg.map { UnitFormatter.shared.compassCardinal(deg: $0.int32Value) }
+                                            ].compactMap { $0 }.joined(separator: " ")
+                                            if !subWave.isEmpty {
+                                                Text("@ \(subWave)")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Buoy Wind")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            Text(buoy.windKnots.map { UnitFormatter.shared.formatWind(knots: $0.doubleValue, unit: prefs.windUnit) } ?? "—")
+                                                .font(.subheadline.bold())
+                                            let subWind = [
+                                                buoy.windGustKnots.map { "G \(UnitFormatter.shared.formatWind(knots: $0.doubleValue, unit: prefs.windUnit))" },
+                                                buoy.windDirectionDeg.map { UnitFormatter.shared.compassCardinal(deg: $0.int32Value) }
+                                            ].compactMap { $0 }.joined(separator: " • ")
+                                            if !subWind.isEmpty {
+                                                Text(subWind)
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                                    .lineLimit(1)
+                                            }
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                                        VStack(alignment: .trailing, spacing: 2) {
+                                            Text("Buoy SST")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            Text(buoy.waterTempF.map { UnitFormatter.shared.formatTemp(tempF: $0.doubleValue, unit: prefs.tempUnit) } ?? "—")
+                                                .font(.subheadline.bold())
+                                            if let airF = buoy.airTempF {
+                                                Text("Air \(UnitFormatter.shared.formatTemp(tempF: airF.doubleValue, unit: prefs.tempUnit))")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

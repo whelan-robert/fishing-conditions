@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.fishingconditions.domain.model.AstronomyDay
+import org.fishingconditions.domain.model.BuoyObservation
 import org.fishingconditions.domain.model.CurrentForecast
 import org.fishingconditions.domain.model.CurrentType
 import org.fishingconditions.domain.model.FishingSpot
@@ -310,15 +311,20 @@ fun SpotDetailScreen(
                                                 )
                                             }
                                         }
-                                        if (spot.isSaltwater && snapshot.marine.isNotEmpty()) {
-                                            if (currentMarine != null && (currentMarine.waveHeightFt != null || currentMarine.swellHeightFt != null)) {
+                                        val hasMarineModel = currentMarine != null &&
+                                            (currentMarine.waveHeightFt != null || currentMarine.swellHeightFt != null)
+                                        val showBuoy = state.selectedDayIndex == 0 && snapshot.buoy != null
+                                        if (spot.isSaltwater && (snapshot.marine.isNotEmpty() || showBuoy)) {
+                                            if (hasMarineModel || showBuoy) {
                                                 MarineSwellCard(
-                                                    marine = currentMarine,
+                                                    marine = currentMarine.takeIf { hasMarineModel },
+                                                    buoy = snapshot.buoy.takeIf { showBuoy },
                                                     waterTempF = snapshot.waterTempF,
+                                                    nowMs = nowMs,
                                                     prefs = prefs
                                                 )
                                             } else if (state.selectedDayIndex >= 7) {
-                                                DetailCard(title = "Waves, Swell & Water Temp") {
+                                                DetailCard(title = "Waves, Swell & Live Buoy") {
                                                     Text(
                                                         text = "Wave & swell model data is available up to 8 days ahead.",
                                                         style = MaterialTheme.typography.bodySmall,
@@ -411,18 +417,23 @@ fun SpotDetailScreen(
                                     }
                                 }
                             }
-                            if (spot.isSaltwater && snapshot.marine.isNotEmpty()) {
-                                if (currentMarine != null && (currentMarine.waveHeightFt != null || currentMarine.swellHeightFt != null)) {
+                            val hasMarineModel = currentMarine != null &&
+                                (currentMarine.waveHeightFt != null || currentMarine.swellHeightFt != null)
+                            val showBuoy = state.selectedDayIndex == 0 && snapshot.buoy != null
+                            if (spot.isSaltwater && (snapshot.marine.isNotEmpty() || showBuoy)) {
+                                if (hasMarineModel || showBuoy) {
                                     item {
                                         MarineSwellCard(
-                                            marine = currentMarine,
+                                            marine = currentMarine.takeIf { hasMarineModel },
+                                            buoy = snapshot.buoy.takeIf { showBuoy },
                                             waterTempF = snapshot.waterTempF,
+                                            nowMs = nowMs,
                                             prefs = prefs
                                         )
                                     }
                                 } else if (state.selectedDayIndex >= 7) {
                                     item {
-                                        DetailCard(title = "Waves, Swell & Water Temp") {
+                                        DetailCard(title = "Waves, Swell & Live Buoy") {
                                             Text(
                                                 text = "Wave & swell model data is available up to 8 days ahead.",
                                                 style = MaterialTheme.typography.bodySmall,
@@ -1112,47 +1123,168 @@ private fun CurrentsCard(
 
 @Composable
 private fun MarineSwellCard(
-    marine: HourlyMarinePoint,
+    marine: HourlyMarinePoint?,
+    buoy: BuoyObservation?,
     waterTempF: Double?,
+    nowMs: Long,
     prefs: UserPreferences
 ) {
-    DetailCard(title = "Waves, Swell & Water Temp") {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Combined Wave", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    DetailCard(title = "Waves, Swell & Live Buoy") {
+        if (marine != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Combined Wave", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = marine.waveHeightFt?.let { UnitFormatter.formatHeight(it, prefs.heightUnit) } ?: "—",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Primary Swell", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val swHt = marine.swellHeightFt?.let { UnitFormatter.formatHeight(it, prefs.heightUnit) } ?: "—"
+                    val swPer = marine.swellPeriodSec?.let { " @ ${it.roundToInt()}s" }.orEmpty()
+                    val swDir = marine.swellDirectionDeg?.let { " ${UnitFormatter.compassCardinal(it)}" }.orEmpty()
+                    Text(
+                        text = "$swHt$swPer$swDir",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Water Temp", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = waterTempF?.let { UnitFormatter.formatTemp(it, prefs.tempUnit) } ?: "—",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+
+        if (buoy != null) {
+            if (marine != null) {
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(10.dp))
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = marine.waveHeightFt?.let { UnitFormatter.formatHeight(it, prefs.heightUnit) } ?: "—",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "LIVE BUOY • NDBC ${buoy.stationId} — ${buoy.stationName}",
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
+                    color = MaritimeColors.MarineTeal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                Text(
+                    text = "${buoy.distanceKm.roundToInt()} km • ${UnitFormatter.formatRelativeAge(buoy.observedAtEpochMs, nowMs)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     softWrap = false
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Primary Swell", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val swHt = marine.swellHeightFt?.let { UnitFormatter.formatHeight(it, prefs.heightUnit) } ?: "—"
-                val swPer = marine.swellPeriodSec?.let { " @ ${it.roundToInt()}s" }.orEmpty()
-                val swDir = marine.swellDirectionDeg?.let { " ${UnitFormatter.compassCardinal(it)}" }.orEmpty()
-                Text(
-                    text = "$swHt$swPer$swDir",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Water Temp", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = waterTempF?.let { UnitFormatter.formatTemp(it, prefs.tempUnit) } ?: "—",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Measured Wave",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = buoy.waveHeightFt?.let { UnitFormatter.formatHeight(it, prefs.heightUnit) } ?: "—",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    val waveSub = listOfNotNull(
+                        buoy.dominantPeriodSec?.let { "${it.roundToInt()}s" },
+                        buoy.waveDirectionDeg?.let { UnitFormatter.compassCardinal(it) }
+                    ).joinToString(" ")
+                    if (waveSub.isNotEmpty()) {
+                        Text(
+                            text = "@ $waveSub",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Buoy Wind",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = buoy.windKnots?.let { UnitFormatter.formatWind(it, prefs.windUnit) } ?: "—",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    val windSub = listOfNotNull(
+                        buoy.windGustKnots?.let { "G ${UnitFormatter.formatWind(it, prefs.windUnit)}" },
+                        buoy.windDirectionDeg?.let { UnitFormatter.compassCardinal(it) }
+                    ).joinToString(" • ")
+                    if (windSub.isNotEmpty()) {
+                        Text(
+                            text = windSub,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "Buoy SST",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = buoy.waterTempF?.let { UnitFormatter.formatTemp(it, prefs.tempUnit) } ?: "—",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    buoy.airTempF?.let { airF ->
+                        Text(
+                            text = "Air ${UnitFormatter.formatTemp(airF, prefs.tempUnit)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
         }
     }

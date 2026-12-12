@@ -8,6 +8,7 @@ import org.fishingconditions.data.local.SpotDao
 import org.fishingconditions.data.local.toDomain
 import org.fishingconditions.data.local.toEntity
 import org.fishingconditions.data.remote.NoaaCoopsClient
+import org.fishingconditions.data.remote.NoaaNdbcClient
 import org.fishingconditions.data.remote.NwsAlertsClient
 import org.fishingconditions.data.remote.OpenMeteoClient
 import org.fishingconditions.data.remote.UsgsWaterClient
@@ -48,6 +49,7 @@ class FishingRepository(
     private val preferencesDao: PreferencesDao,
     private val openMeteoClient: OpenMeteoClient,
     private val noaaCoopsClient: NoaaCoopsClient,
+    private val noaaNdbcClient: NoaaNdbcClient,
     private val usgsWaterClient: UsgsWaterClient,
     private val nwsAlertsClient: NwsAlertsClient,
     private val astronomyEngine: AstronomyEngine,
@@ -484,6 +486,13 @@ class FishingRepository(
             }
         }
         val alertsDeferred = async { nwsAlertsClient.fetchAlerts(spot.latitude, spot.longitude) }
+        val buoyDeferred = async {
+            if (spot.isSaltwater) {
+                runCatching { noaaNdbcClient.fetchNearestObservation(spot.latitude, spot.longitude, nowMs) }.getOrNull()
+            } else {
+                null
+            }
+        }
 
         val weatherResult = weatherDeferred.await()
         val marine = marineDeferred.await()
@@ -492,6 +501,7 @@ class FishingRepository(
         val noaaWaterTemp = waterTempDeferred.await()
         val river = riverDeferred.await() ?: existingCache?.river
         val alerts = alertsDeferred.await()
+        val buoy = buoyDeferred.await() ?: existingCache?.buoy
 
         val weather = weatherResult.getOrElse { err ->
             if (existingCache != null) {
@@ -525,9 +535,10 @@ class FishingRepository(
                     currents = currents,
                     river = river,
                     alerts = emptyList(),
-                    waterTempF = null,
+                    waterTempF = buoy?.waterTempF,
                     astronomy = offlineAstro,
-                    assessment = offlineAssessment
+                    assessment = offlineAssessment,
+                    buoy = buoy
                 )
                 return@coroutineScope Result.success(offlineSnapshot)
             }
@@ -535,6 +546,7 @@ class FishingRepository(
         }
 
         val resolvedWaterTempF = noaaWaterTemp
+            ?: buoy?.waterTempF
             ?: river?.latest?.waterTempF
             ?: marine.firstOrNull { it.seaSurfaceTempF != null }?.seaSurfaceTempF
 
@@ -570,7 +582,8 @@ class FishingRepository(
             waterTempF = resolvedWaterTempF,
             astronomy = astronomy,
             assessment = assessment,
-            weatherSchemaVersion = CURRENT_WEATHER_SCHEMA_VERSION
+            weatherSchemaVersion = CURRENT_WEATHER_SCHEMA_VERSION,
+            buoy = buoy
         )
 
         cacheDao.upsert(
@@ -590,6 +603,6 @@ class FishingRepository(
     companion object {
         private const val CACHE_TTL_MS = 30 * 60_000L
         private const val FORECAST_DAYS = 10
-        private const val CURRENT_WEATHER_SCHEMA_VERSION = 2
+        private const val CURRENT_WEATHER_SCHEMA_VERSION = 3
     }
 }
