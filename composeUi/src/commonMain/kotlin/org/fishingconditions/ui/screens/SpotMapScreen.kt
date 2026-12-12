@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Anchor
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Place
@@ -38,7 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -92,12 +96,14 @@ fun SpotMapScreen(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideViewport = maxWidth >= 720.dp
+        var showSeamarks by rememberSaveable { mutableStateOf(true) }
 
         PlatformInteractiveMap(
             spots = state.visibleSpots,
             focusedSpotId = state.focusedSpotId,
             cameraTarget = state.cameraTarget,
             droppedPin = state.droppedPin,
+            showSeamarks = showSeamarks,
             onSelectSpot = viewModel::selectSpot,
             onDropPin = viewModel::dropPin,
             modifier = Modifier.fillMaxSize()
@@ -177,6 +183,19 @@ fun SpotMapScreen(
                         )
                     },
                     label = { Text("Favorites (${state.favoriteCount})") }
+                )
+                FilterChip(
+                    selected = showSeamarks,
+                    onClick = { showSeamarks = !showSeamarks },
+                    colors = chipColors,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Anchor,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Nautical") }
                 )
                 state.availableRegions.forEach { region ->
                     FilterChip(

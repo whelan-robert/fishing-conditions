@@ -12,6 +12,7 @@ expect fun PlatformInteractiveMap(
     focusedSpotId: String?,
     cameraTarget: MapCameraTarget?,
     droppedPin: DroppedPin? = null,
+    showSeamarks: Boolean = true,
     onSelectSpot: (String) -> Unit,
     onDropPin: (Double, Double) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier

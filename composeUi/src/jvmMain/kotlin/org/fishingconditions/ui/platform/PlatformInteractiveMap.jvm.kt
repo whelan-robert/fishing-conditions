@@ -80,6 +80,7 @@ actual fun PlatformInteractiveMap(
     focusedSpotId: String?,
     cameraTarget: MapCameraTarget?,
     droppedPin: DroppedPin?,
+    showSeamarks: Boolean,
     onSelectSpot: (String) -> Unit,
     onDropPin: (Double, Double) -> Unit,
     modifier: Modifier
@@ -101,6 +102,7 @@ actual fun PlatformInteractiveMap(
     }
 
     val tileBitmaps = remember { mutableStateMapOf<String, ImageBitmap>() }
+    val seamarkBitmaps = remember { mutableStateMapOf<String, ImageBitmap>() }
     val textMeasurer = rememberTextMeasurer()
     val orderedSpots = remember(spots, focusedSpotId) {
         spots.sortedBy { it.spot.id == focusedSpotId }
@@ -136,7 +138,7 @@ actual fun PlatformInteractiveMap(
         val minTileY = floor(topLeftWorldY / tileDrawPx).toInt().coerceIn(0, tileCount - 1)
         val maxTileY = ceil((topLeftWorldY + heightPx) / tileDrawPx).toInt().coerceIn(0, tileCount - 1)
 
-        LaunchedEffect(tileZoom, minTileX, maxTileX, minTileY, maxTileY) {
+        LaunchedEffect(tileZoom, minTileX, maxTileX, minTileY, maxTileY, showSeamarks) {
             coroutineScope {
                 for (tx in minTileX..maxTileX) {
                     val wrappedX = ((tx % tileCount) + tileCount) % tileCount
@@ -146,6 +148,13 @@ actual fun PlatformInteractiveMap(
                             launch {
                                 PlatformMapTileLoader.loadTile(tileZoom, wrappedX, ty)?.let { bmp ->
                                     tileBitmaps[key] = bmp
+                                }
+                            }
+                        }
+                        if (showSeamarks && !seamarkBitmaps.containsKey(key)) {
+                            launch {
+                                PlatformMapTileLoader.loadSeamarkTile(tileZoom, wrappedX, ty)?.let { bmp ->
+                                    seamarkBitmaps[key] = bmp
                                 }
                             }
                         }
@@ -265,15 +274,25 @@ actual fun PlatformInteractiveMap(
 
                 for (ty in minTileY..maxTileY) {
                     val key = "${tileZoom}_${wrappedX}_$ty"
-                    val bmp = tileBitmaps[key] ?: continue
                     val drawY = (ty * tileDrawPx - topLeftWorldY).roundToInt()
                     val drawNextY = ((ty + 1) * tileDrawPx - topLeftWorldY).roundToInt()
                     val dstH = (drawNextY - drawY).coerceAtLeast(1)
-                    drawImage(
-                        image = bmp,
-                        dstOffset = IntOffset(drawX, drawY),
-                        dstSize = IntSize(dstW, dstH)
-                    )
+                    tileBitmaps[key]?.let { bmp ->
+                        drawImage(
+                            image = bmp,
+                            dstOffset = IntOffset(drawX, drawY),
+                            dstSize = IntSize(dstW, dstH)
+                        )
+                    }
+                    if (showSeamarks) {
+                        seamarkBitmaps[key]?.let { seamarkBmp ->
+                            drawImage(
+                                image = seamarkBmp,
+                                dstOffset = IntOffset(drawX, drawY),
+                                dstSize = IntSize(dstW, dstH)
+                            )
+                        }
+                    }
                 }
             }
 

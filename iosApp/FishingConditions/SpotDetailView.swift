@@ -645,6 +645,14 @@ struct SpotDetailView: View {
                                 }
                             }
                         }
+
+                        BuoyRelativeMapView(
+                            spotLatitude: spot.latitude,
+                            spotLongitude: spot.longitude,
+                            spotRating: snapshot.assessment.rating,
+                            buoy: buoy,
+                            heightUnit: prefs.heightUnit
+                        )
                     }
                 }
             }

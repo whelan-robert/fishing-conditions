@@ -32,11 +32,14 @@ import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
+import org.osmdroid.tileprovider.MapTileProviderBasic
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.TilesOverlay
 import kotlin.math.abs
 
 @Composable
@@ -45,6 +48,7 @@ actual fun PlatformInteractiveMap(
     focusedSpotId: String?,
     cameraTarget: MapCameraTarget?,
     droppedPin: DroppedPin?,
+    showSeamarks: Boolean,
     onSelectSpot: (String) -> Unit,
     onDropPin: (Double, Double) -> Unit,
     modifier: Modifier
@@ -80,7 +84,27 @@ actual fun PlatformInteractiveMap(
         }
     }
 
-    DisposableEffect(lifecycleOwner, mapView) {
+    val seamarkProvider = remember {
+        MapTileProviderBasic(
+            context,
+            XYTileSource(
+                "OpenSeaMap",
+                0,
+                18,
+                256,
+                ".png",
+                arrayOf("https://tiles.openseamap.org/seamark/")
+            )
+        )
+    }
+    val seamarkOverlay = remember(seamarkProvider) {
+        TilesOverlay(seamarkProvider, context).apply {
+            loadingBackgroundColor = android.graphics.Color.TRANSPARENT
+            loadingLineColor = android.graphics.Color.TRANSPARENT
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, mapView, seamarkProvider) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
@@ -91,6 +115,7 @@ actual fun PlatformInteractiveMap(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            seamarkProvider.detach()
             mapView.onDetach()
         }
     }
@@ -117,6 +142,9 @@ actual fun PlatformInteractiveMap(
             }
 
             mv.overlays.clear()
+            if (showSeamarks) {
+                mv.overlays.add(seamarkOverlay)
+            }
             mv.overlays.add(
                 MapEventsOverlay(
                     object : MapEventsReceiver {

@@ -170,7 +170,9 @@ class NoaaNdbcClient(
             windDirectionDeg = wdirDeg,
             waterTempF = waterTempF,
             airTempF = airTempF,
-            pressureHpa = pressureHpa
+            pressureHpa = pressureHpa,
+            latitude = station.latitude,
+            longitude = station.longitude
         )
     }
 
@@ -217,5 +219,8 @@ class NoaaNdbcClient(
             NdbcBuoyStation("46029", "Columbia River Bar, WA/OR", 46.143, -124.487),
             NdbcBuoyStation("46146", "Halibut Bank, BC", 49.340, -123.727)
         )
+
+        fun findStationById(stationId: String): NdbcBuoyStation? =
+            stations.firstOrNull { it.id == stationId }
     }
 }

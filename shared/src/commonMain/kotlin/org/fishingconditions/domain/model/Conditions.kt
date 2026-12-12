@@ -198,7 +198,9 @@ data class BuoyObservation(
     val windDirectionDeg: Int? = null,
     val waterTempF: Double? = null,
     val airTempF: Double? = null,
-    val pressureHpa: Double? = null
+    val pressureHpa: Double? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 
 @Serializable

@@ -59,8 +59,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.fishingconditions.data.remote.NoaaNdbcClient
 import org.fishingconditions.domain.model.AstronomyDay
 import org.fishingconditions.domain.model.BuoyObservation
+import org.fishingconditions.domain.model.ConditionRating
 import org.fishingconditions.domain.model.CurrentForecast
 import org.fishingconditions.domain.model.CurrentType
 import org.fishingconditions.domain.model.FishingSpot
@@ -73,6 +75,7 @@ import org.fishingconditions.domain.model.UnitFormatter
 import org.fishingconditions.domain.model.UserPreferences
 import org.fishingconditions.domain.model.WaterType
 import org.fishingconditions.presentation.SpotDetailViewModel
+import org.fishingconditions.ui.components.BuoyRelativeMapCard
 import org.fishingconditions.ui.components.CurrentFlowArrow
 import org.fishingconditions.ui.components.RainHourlyChart
 import org.fishingconditions.ui.components.RatingBadge
@@ -327,6 +330,8 @@ fun SpotDetailScreen(
                                         if (spot.isSaltwater && (snapshot.marine.isNotEmpty() || showBuoy)) {
                                             if (hasMarineModel || showBuoy) {
                                                 MarineSwellCard(
+                                                    spot = spot,
+                                                    spotRating = snapshot.assessment.rating,
                                                     marine = currentMarine.takeIf { hasMarineModel },
                                                     buoy = snapshot.buoy.takeIf { showBuoy },
                                                     waterTempF = snapshot.waterTempF,
@@ -434,6 +439,8 @@ fun SpotDetailScreen(
                                 if (hasMarineModel || showBuoy) {
                                     item {
                                         MarineSwellCard(
+                                            spot = spot,
+                                            spotRating = snapshot.assessment.rating,
                                             marine = currentMarine.takeIf { hasMarineModel },
                                             buoy = snapshot.buoy.takeIf { showBuoy },
                                             waterTempF = snapshot.waterTempF,
@@ -1137,6 +1144,8 @@ private fun CurrentsCard(
 
 @Composable
 private fun MarineSwellCard(
+    spot: FishingSpot,
+    spotRating: ConditionRating?,
     marine: HourlyMarinePoint?,
     buoy: BuoyObservation?,
     waterTempF: Double?,
@@ -1299,6 +1308,23 @@ private fun MarineSwellCard(
                         )
                     }
                 }
+            }
+
+            val fallbackStation = NoaaNdbcClient.findStationById(buoy.stationId)
+            val buoyLat = buoy.latitude ?: fallbackStation?.latitude
+            val buoyLon = buoy.longitude ?: fallbackStation?.longitude
+            if (buoyLat != null && buoyLon != null) {
+                Spacer(Modifier.height(12.dp))
+                BuoyRelativeMapCard(
+                    spotLatitude = spot.latitude,
+                    spotLongitude = spot.longitude,
+                    spotRating = spotRating,
+                    buoyLatitude = buoyLat,
+                    buoyLongitude = buoyLon,
+                    buoyId = buoy.stationId,
+                    distanceKm = buoy.distanceKm,
+                    heightUnit = prefs.heightUnit
+                )
             }
         }
     }

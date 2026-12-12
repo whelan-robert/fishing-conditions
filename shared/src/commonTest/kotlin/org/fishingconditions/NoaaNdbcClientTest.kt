@@ -50,9 +50,15 @@ class NoaaNdbcClientTest {
         assertEquals(50.0, obs.waterTempF!!, 0.05)
         assertEquals(46.4, obs.airTempF!!, 0.05)
         assertEquals(1015.4, obs.pressureHpa!!, 0.01)
+        assertEquals(48.493, obs.latitude!!, 0.001)
+        assertEquals(-124.727, obs.longitude!!, 0.001)
 
         val expectedEpoch = LocalDateTime(2026, 12, 12, 4, 40).toInstant(TimeZone.UTC).toEpochMilliseconds()
         assertEquals(expectedEpoch, obs.observedAtEpochMs)
+
+        val lookup = NoaaNdbcClient.findStationById("46088")
+        assertNotNull(lookup)
+        assertEquals("New Dungeness, WA", lookup.name)
     }
 
     @Test

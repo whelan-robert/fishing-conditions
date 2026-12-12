@@ -12,8 +12,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 actual object PlatformMapTileLoader {
-    private const val MAX_MEM_ENTRIES = 256
+    private const val MAX_MEM_ENTRIES = 384
     private val memLock = Any()
+    private val missingSeamarkKeys = HashSet<String>()
     private val memCache = object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean =
             size > MAX_MEM_ENTRIES
@@ -27,19 +28,51 @@ actual object PlatformMapTileLoader {
         }
     }
 
-    actual suspend fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? {
+    actual suspend fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? =
+        loadCachedOrRemote(
+            keyPrefix = "osm",
+            zoom = zoom,
+            x = x,
+            y = y,
+            diskSubdir = "map_tiles",
+            urlBuilder = SlippyTileMath::osmTileUrl,
+            trackMissing = false
+        )
+
+    actual suspend fun loadSeamarkTile(zoom: Int, x: Int, y: Int): ImageBitmap? =
+        loadCachedOrRemote(
+            keyPrefix = "seamark",
+            zoom = zoom,
+            x = x,
+            y = y,
+            diskSubdir = "seamark_tiles",
+            urlBuilder = SlippyTileMath::openSeaMapSeamarkTileUrl,
+            trackMissing = true
+        )
+
+    private suspend fun loadCachedOrRemote(
+        keyPrefix: String,
+        zoom: Int,
+        x: Int,
+        y: Int,
+        diskSubdir: String,
+        urlBuilder: (Int, Int, Int) -> String,
+        trackMissing: Boolean
+    ): ImageBitmap? {
         val n = 1 shl zoom
         val wrappedX = ((x % n) + n) % n
         if (y !in 0 until n) return null
 
-        val key = "${zoom}_${wrappedX}_$y"
+        val key = "${keyPrefix}_${zoom}_${wrappedX}_$y"
         getCached(key)?.let { return it }
+        if (trackMissing && synchronized(memLock) { missingSeamarkKeys.contains(key) }) return null
 
         return withContext(Dispatchers.IO) {
             getCached(key)?.let { return@withContext it }
+            if (trackMissing && synchronized(memLock) { missingSeamarkKeys.contains(key) }) return@withContext null
 
-            val dir = File(resolveDesktopDataDir(), "map_tiles").apply { mkdirs() }
-            val file = File(dir, "$key.png")
+            val dir = File(resolveDesktopDataDir(), diskSubdir).apply { mkdirs() }
+            val file = File(dir, "${zoom}_${wrappedX}_$y.png")
             if (file.exists() && file.length() > 0) {
                 runCatching {
                     val bytes = file.readBytes()
@@ -51,7 +84,7 @@ actual object PlatformMapTileLoader {
             }
 
             runCatching {
-                val url = URL(SlippyTileMath.osmTileUrl(zoom, wrappedX, y))
+                val url = URL(urlBuilder(zoom, wrappedX, y))
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8_000
                     readTimeout = 8_000
@@ -60,9 +93,16 @@ actual object PlatformMapTileLoader {
                         "FishingConditionsPersonalApp/1.0 (desktop)"
                     )
                 }
+                val code = conn.responseCode
+                if (code == 404 || code == 204) {
+                    if (trackMissing) {
+                        synchronized(memLock) { missingSeamarkKeys.add(key) }
+                    }
+                    return@runCatching null
+                }
                 conn.inputStream.use { input ->
                     val bytes = input.readBytes()
-                    if (conn.responseCode == 200 && bytes.isNotEmpty()) {
+                    if (code == 200 && bytes.isNotEmpty()) {
                         file.writeBytes(bytes)
                         SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap().also { bmp ->
                             putCached(key, bmp)

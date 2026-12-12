@@ -7,8 +7,54 @@ struct SpotMapTilePreview: View {
     let longitude: Double
     let rating: ConditionRating?
 
-    private var pinColor: Color {
+    private var pinUIColor: UIColor {
         switch rating {
+        case .good: return .systemGreen
+        case .fair: return .systemOrange
+        case .poor: return .systemRed
+        default: return .systemTeal
+        }
+    }
+
+    var body: some View {
+        SeamarkMKMapView(
+            spotLatitude: latitude,
+            spotLongitude: longitude,
+            spotUIColor: pinUIColor,
+            buoyLatitude: nil,
+            buoyLongitude: nil,
+            buoyTitle: nil
+        )
+        .allowsHitTesting(false)
+    }
+}
+
+struct BuoyRelativeMapView: View {
+    let spotLatitude: Double
+    let spotLongitude: Double
+    let spotRating: ConditionRating?
+    let buoy: BuoyObservation
+    let heightUnit: HeightUnit
+
+    private var resolvedBuoyCoords: (Double, Double)? {
+        let fallback = NoaaNdbcClient.companion.findStationById(stationId: buoy.stationId)
+        let lat = buoy.latitude?.doubleValue ?? fallback?.latitude
+        let lon = buoy.longitude?.doubleValue ?? fallback?.longitude
+        guard let lat, let lon else { return nil }
+        return (lat, lon)
+    }
+
+    private var spotUIColor: UIColor {
+        switch spotRating {
+        case .good: return .systemGreen
+        case .fair: return .systemOrange
+        case .poor: return .systemRed
+        default: return .systemTeal
+        }
+    }
+
+    private var spotSwiftColor: Color {
+        switch spotRating {
         case .good: return .green
         case .fair: return .orange
         case .poor: return .red
@@ -16,28 +62,217 @@ struct SpotMapTilePreview: View {
         }
     }
 
-    private var coordinate: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    private var distanceLabel: String {
+        if heightUnit == .feet {
+            let miles = buoy.distanceKm * 0.621371
+            if miles >= 10.0 {
+                return "\(Int(miles.rounded())) mi"
+            }
+            return "\(UnitFormatter.shared.formatDecimal(value: miles, decimals: 1)) mi"
+        } else {
+            return "\(Int(buoy.distanceKm.rounded())) km"
+        }
     }
 
     var body: some View {
-        Map(
-            initialPosition: .region(
-                MKCoordinateRegion(
-                    center: coordinate,
-                    span: MKCoordinateSpan(latitudeDelta: 0.25, longitudeDelta: 0.25)
+        if let (buoyLat, buoyLon) = resolvedBuoyCoords {
+            let bearing = SlippyTileMath.shared.initialBearingDeg(
+                latA: spotLatitude,
+                lonA: spotLongitude,
+                latB: buoyLat,
+                lonB: buoyLon
+            )
+            let cardinal = UnitFormatter.shared.compassCardinal(deg: bearing)
+
+            ZStack {
+                SeamarkMKMapView(
+                    spotLatitude: spotLatitude,
+                    spotLongitude: spotLongitude,
+                    spotUIColor: spotUIColor,
+                    buoyLatitude: buoyLat,
+                    buoyLongitude: buoyLon,
+                    buoyTitle: "NDBC \(buoy.stationId)"
                 )
-            ),
-            interactionModes: []
-        ) {
-            Annotation("", coordinate: coordinate) {
-                Circle()
-                    .fill(pinColor)
-                    .frame(width: 12, height: 12)
-                    .overlay(Circle().stroke(.white, lineWidth: 2))
+                .allowsHitTesting(false)
+
+                VStack {
+                    HStack {
+                        Text("Spot → Buoy \(buoy.stationId) • \(distanceLabel) \(cardinal) (\(bearing)°)")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.ultraThickMaterial)
+                            .clipShape(Capsule())
+                        Spacer()
+                    }
+                    Spacer()
+                    HStack {
+                        HStack(spacing: 8) {
+                            HStack(spacing: 4) {
+                                Circle().fill(spotSwiftColor).frame(width: 7, height: 7)
+                                Text("Spot").font(.caption2.weight(.medium))
+                            }
+                            HStack(spacing: 4) {
+                                Circle().fill(Color.orange).frame(width: 7, height: 7)
+                                Text("NDBC Buoy").font(.caption2.weight(.medium))
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.ultraThickMaterial)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                        Spacer()
+
+                        Text("MapKit + OpenSeaMap")
+                            .font(.caption2)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.black.opacity(0.55))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+                .padding(8)
+            }
+            .frame(height: 168)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+    }
+}
+
+private final class HarborPinAnnotation: NSObject, MKAnnotation {
+    let coordinate: CLLocationCoordinate2D
+    let title: String?
+    let pinColor: UIColor
+    let isBuoy: Bool
+
+    init(coordinate: CLLocationCoordinate2D, title: String?, pinColor: UIColor, isBuoy: Bool) {
+        self.coordinate = coordinate
+        self.title = title
+        self.pinColor = pinColor
+        self.isBuoy = isBuoy
+    }
+}
+
+private struct SeamarkMKMapView: UIViewRepresentable {
+    let spotLatitude: Double
+    let spotLongitude: Double
+    let spotUIColor: UIColor
+    let buoyLatitude: Double?
+    let buoyLongitude: Double?
+    let buoyTitle: String?
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let mapView = MKMapView()
+        mapView.delegate = context.coordinator
+        mapView.isScrollEnabled = false
+        mapView.isZoomEnabled = false
+        mapView.isRotateEnabled = false
+        mapView.isPitchEnabled = false
+        mapView.showsCompass = false
+
+        let seamarkOverlay = MKTileOverlay(urlTemplate: "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png")
+        seamarkOverlay.canReplaceMapContent = false
+        mapView.addOverlay(seamarkOverlay, level: .aboveLabels)
+        return mapView
+    }
+
+    func updateUIView(_ mapView: MKMapView, context: Context) {
+        mapView.removeAnnotations(mapView.annotations)
+        let polylines = mapView.overlays.filter { $0 is MKPolyline }
+        mapView.removeOverlays(polylines)
+
+        let spotCoord = CLLocationCoordinate2D(latitude: spotLatitude, longitude: spotLongitude)
+        mapView.addAnnotation(
+            HarborPinAnnotation(
+                coordinate: spotCoord,
+                title: "Spot",
+                pinColor: spotUIColor,
+                isBuoy: false
+            )
+        )
+
+        if let bLat = buoyLatitude, let bLon = buoyLongitude {
+            let buoyCoord = CLLocationCoordinate2D(latitude: bLat, longitude: bLon)
+            mapView.addAnnotation(
+                HarborPinAnnotation(
+                    coordinate: buoyCoord,
+                    title: buoyTitle ?? "Buoy",
+                    pinColor: .systemOrange,
+                    isBuoy: true
+                )
+            )
+            let line = MKPolyline(coordinates: [spotCoord, buoyCoord], count: 2)
+            mapView.addOverlay(line, level: .aboveLabels)
+
+            let midLat = (spotLatitude + bLat) / 2.0
+            let midLon = (spotLongitude + bLon) / 2.0
+            let latDelta = max(abs(spotLatitude - bLat) * 1.65, 0.14)
+            let lonDelta = max(abs(spotLongitude - bLon) * 1.65, 0.18)
+            mapView.setRegion(
+                MKCoordinateRegion(
+                    center: CLLocationCoordinate2D(latitude: midLat, longitude: midLon),
+                    span: MKCoordinateSpan(latitudeDelta: latDelta, longitudeDelta: lonDelta)
+                ),
+                animated: false
+            )
+        } else {
+            mapView.setRegion(
+                MKCoordinateRegion(
+                    center: spotCoord,
+                    span: MKCoordinateSpan(latitudeDelta: 0.25, longitudeDelta: 0.25)
+                ),
+                animated: false
+            )
+        }
+    }
+
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let tileOverlay = overlay as? MKTileOverlay {
+                return MKTileOverlayRenderer(tileOverlay: tileOverlay)
+            }
+            if let polyline = overlay as? MKPolyline {
+                let renderer = MKPolylineRenderer(polyline: polyline)
+                renderer.strokeColor = UIColor.label.withAlphaComponent(0.7)
+                renderer.lineWidth = 2.0
+                renderer.lineDashPattern = [6, 4]
+                return renderer
+            }
+            return MKOverlayRenderer(overlay: overlay)
+        }
+
+        func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            guard let custom = annotation as? HarborPinAnnotation else { return nil }
+            let identifier = custom.isBuoy ? "BuoyPin" : "SpotPin"
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
+                ?? MKAnnotationView(annotation: custom, reuseIdentifier: identifier)
+            view.annotation = custom
+            view.canShowCallout = false
+            view.image = makeDotImage(
+                fillColor: custom.pinColor,
+                ringColor: custom.isBuoy ? .label : .white
+            )
+            return view
+        }
+
+        private func makeDotImage(fillColor: UIColor, ringColor: UIColor) -> UIImage {
+            let size = CGSize(width: 18, height: 18)
+            let renderer = UIGraphicsImageRenderer(size: size)
+            return renderer.image { _ in
+                let outer = CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)
+                ringColor.setFill()
+                UIBezierPath(ovalIn: outer).fill()
+                let inner = outer.insetBy(dx: 2.5, dy: 2.5)
+                fillColor.setFill()
+                UIBezierPath(ovalIn: inner).fill()
             }
         }
-        .allowsHitTesting(false)
     }
 }
 
@@ -77,6 +312,7 @@ struct SpotMapView: View {
     )
     @State private var lastAppliedVersion: Int32 = -1
     @State private var currentZoom: Double = 8.0
+    @State private var showNauticalHybrid = false
     @State private var pinDraftTarget: DroppedPinSheetTarget? = nil
     @State private var longPressHandled = false
     @State private var lastTouchPoint: CGPoint? = nil
@@ -186,6 +422,7 @@ struct SpotMapView: View {
                         }
                     }
                 }
+                .mapStyle(showNauticalHybrid ? .hybrid(elevation: .realistic) : .standard)
                 .ignoresSafeArea(edges: .bottom)
                 .onMapCameraChange(frequency: .onEnd) { context in
                     let lonDelta = max(context.region.span.longitudeDelta, 0.0005)
@@ -232,6 +469,12 @@ struct SpotMapView: View {
                             selected: uiState.filterMode == .favorites
                         ) {
                             holder.viewModel.selectFavorites()
+                        }
+                        MapChip(
+                            title: "Nautical",
+                            selected: showNauticalHybrid
+                        ) {
+                            showNauticalHybrid.toggle()
                         }
                         ForEach(uiState.availableRegions, id: \.self) { region in
                             MapChip(
