@@ -10,6 +10,15 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 - [ ] Configure production signing, R8 shrinking (Room/Ktor/Koin keep rules), Apple Developer ID notarization, Windows Authenticode, and `iosArm64` release archive — [#2](https://github.com/whelan-robert/fishing-conditions/issues/2)
 - [ ] Sync personal Pixel device build to `org.fishingconditions.android` (replacing earlier `com.fishingconditions.android` debug build)
 
+### Store Publishing & Compliance (Apple App Store & Google Play)
+
+- [ ] **Privacy Policy, Support & Safety Disclaimer (`fishingconditions.org`)** — [#8](https://github.com/whelan-robert/fishing-conditions/issues/8)
+  - Publish `/privacy` (100% local SQLite storage, zero accounts/analytics/ads, public weather/tide/river endpoints) and `/support` pages on `fishingconditions.org`, plus marine/weather safety disclaimers
+- [ ] **Google Play Store Submission (`org.fishingconditions.android`)** — [#9](https://github.com/whelan-robert/fishing-conditions/issues/9)
+  - Play Console registration, upload keystore & Play App Signing, signed release `.aab` + R8 `mapping.txt`, `512×512` icon, `1024×500` Feature Graphic, phone & 7"/10" tablet screenshots, store copy (short/full description), Data Safety / IARC content rating / ads declarations, closed testing track → production
+- [ ] **Apple App Store Submission (`org.fishingconditions.ios`)** — [#10](https://github.com/whelan-robert/fishing-conditions/issues/10)
+  - Developer Portal App ID & Distribution profile, `PrivacyInfo.xcprivacy` Privacy Manifest & `ITSAppUsesNonExemptEncryption = NO`, signed `iosArm64` release archive & TestFlight build, required 6.9" iPhone (and iPad if universal) screenshots, App Store Connect metadata/keywords/subtitle, App Privacy ("Data Not Collected"), 4+ age rating, and App Review notes
+
 ## P1 — High-Value Angler Features
 
 - [ ] **Local Backup & Cross-Device Sync:** Export/import spots, Favorites, rules, and unit preferences via `.json` — [#3](https://github.com/whelan-robert/fishing-conditions/issues/3)
