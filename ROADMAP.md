@@ -40,3 +40,9 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 - [x] **Migration & Adaptive UI Tests:** Room KMP `1 → 2` migration tests and Compose UI adaptive window-size-class tests
 - [x] **Build & Website Automation:** Add `-Xexpect-actual-classes` opt-in in `:shared`/`:composeUi` and automate Firebase Hosting deploys for `website/` on pushes to `main`
 - [x] **Contributor Docs:** Add `CONTRIBUTING.md`, issue/PR templates, and `CHANGELOG.md`
+
+---
+
+## Post-1.0 Backlog & UX Issues
+
+- [ ] **Clarify or show skipped days in "Best Upcoming Daylight Windows":** `ConditionEvaluator.computeBestWindows()` (`shared/src/commonMain/kotlin/org/fishingconditions/domain/engine/ConditionEvaluator.kt`) only emits contiguous daylight stretches of ≥2 consecutive `GOOD` (`GO`) hours (capped at 6 windows), silently omitting days that only have `FAIR` (`CAUTION`) or `POOR` (`NO-GO`) conditions (e.g., `Mon 12/14`, `Fri 12/18`, `Sun 12/20`). Add a subtitle clarifying the criteria ("≥2 hr GO windows within your limits") and/or show skipped days with their limiting reason (e.g., `"No GO window — Wind / Gusts"`), plus tap-to-jump from any window row to that day's forecast tab.
