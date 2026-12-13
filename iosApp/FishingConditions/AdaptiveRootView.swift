@@ -36,7 +36,7 @@ struct AdaptiveRootView: View {
                 isRegularWidth: horizontalSizeClass == .regular,
                 debugScreenshotRoute: debugScreenshotRoute
             )
-            .navigationSplitViewColumnWidth(min: 320, ideal: 370, max: 430)
+            .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 400)
         } detail: {
             if let spotId = selectedSpotId {
                 SpotDetailView(spotId: spotId)

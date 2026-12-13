@@ -354,6 +354,8 @@ struct RatingPill: View {
     var body: some View {
         Text(rating.label.uppercased())
             .font(.caption2.bold())
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(color.opacity(0.16))

@@ -42,75 +42,83 @@ struct SpotDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            if let spot = uiState.spot, let snapshot = uiState.snapshot {
-                let prefs = uiState.preferences
-                let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-                let (dayStartMs, dayEndMs) = dayBoundsEpochMs(
-                    dayIndex: Int(uiState.selectedDayIndex),
-                    timeZoneId: spot.timeZoneId
-                )
-                let dayWeather = snapshot.weather.filter { $0.epochMs >= dayStartMs && $0.epochMs < dayEndMs }
-                let dayTidePoints = snapshot.tides?.hourlyPoints.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
-                let dayTideExtremes = snapshot.tides?.extremes.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
-                let dayCurrents = snapshot.currents?.events.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
-                let dayMarine = snapshot.marine.filter { $0.epochMs >= dayStartMs && $0.epochMs < dayEndMs }
-                let currentMarine = dayMarine.min { abs($0.epochMs - nowMs) < abs($1.epochMs - nowMs) }
-                let selectedAstro = snapshot.astronomy.indices.contains(Int(uiState.selectedDayIndex))
-                    ? snapshot.astronomy[Int(uiState.selectedDayIndex)]
-                    : snapshot.astronomy.first
-                let isRegular = horizontalSizeClass == .regular
+        GeometryReader { proxy in
+            let detailWidth = proxy.size.width
+            let useSideBySideHeader = detailWidth >= 620
+            let useTwoColumnCards = detailWidth >= 500
+            ScrollView {
+                if let spot = uiState.spot, let snapshot = uiState.snapshot {
+                    let prefs = uiState.preferences
+                    let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                    let (dayStartMs, dayEndMs) = dayBoundsEpochMs(
+                        dayIndex: Int(uiState.selectedDayIndex),
+                        timeZoneId: spot.timeZoneId
+                    )
+                    let dayWeather = snapshot.weather.filter { $0.epochMs >= dayStartMs && $0.epochMs < dayEndMs }
+                    let dayTidePoints = snapshot.tides?.hourlyPoints.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
+                    let dayTideExtremes = snapshot.tides?.extremes.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
+                    let dayCurrents = snapshot.currents?.events.filter { $0.epochMs >= dayStartMs && $0.epochMs <= dayEndMs } ?? []
+                    let dayMarine = snapshot.marine.filter { $0.epochMs >= dayStartMs && $0.epochMs < dayEndMs }
+                    let currentMarine = dayMarine.min { abs($0.epochMs - nowMs) < abs($1.epochMs - nowMs) }
+                    let selectedAstro = snapshot.astronomy.indices.contains(Int(uiState.selectedDayIndex))
+                        ? snapshot.astronomy[Int(uiState.selectedDayIndex)]
+                        : snapshot.astronomy.first
 
-                VStack(alignment: .leading, spacing: 16) {
-                    if isRegular {
-                        HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if useSideBySideHeader {
+                            HStack(alignment: .top, spacing: 16) {
+                                assessmentCard(snapshot: snapshot)
+                                    .frame(maxWidth: .infinity)
+                                mapPreviewCard(spot: spot, snapshot: snapshot)
+                                    .frame(width: min(300, detailWidth * 0.42))
+                            }
+                        } else {
                             assessmentCard(snapshot: snapshot)
-                                .frame(maxWidth: .infinity)
                             mapPreviewCard(spot: spot, snapshot: snapshot)
-                                .frame(width: 300)
                         }
-                    } else {
-                        assessmentCard(snapshot: snapshot)
-                        mapPreviewCard(spot: spot, snapshot: snapshot)
-                    }
 
-                    daySelectorStrip(spot: spot, snapshot: snapshot)
+                        daySelectorStrip(spot: spot, snapshot: snapshot)
 
-                    if isRegular {
-                        HStack(alignment: .top, spacing: 16) {
-                            VStack(alignment: .leading, spacing: 16) {
-                                windSection(spot: spot, dayWeather: dayWeather, prefs: prefs)
-                                tempRainSection(spot: spot, dayWeather: dayWeather, nowMs: nowMs, prefs: prefs)
+                        if useTwoColumnCards {
+                            HStack(alignment: .top, spacing: 16) {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    windSection(spot: spot, dayWeather: dayWeather, prefs: prefs)
+                                    tempRainSection(spot: spot, dayWeather: dayWeather, nowMs: nowMs, prefs: prefs)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+
+                                VStack(alignment: .leading, spacing: 16) {
+                                    tidesSection(spot: spot, snapshot: snapshot, dayTidePoints: dayTidePoints, dayTideExtremes: dayTideExtremes, prefs: prefs)
+                                    currentsSection(spot: spot, snapshot: snapshot, dayCurrents: dayCurrents)
+                                    marineBuoySection(spot: spot, snapshot: snapshot, currentMarine: currentMarine, nowMs: nowMs, prefs: prefs)
+                                    riverSection(spot: spot, snapshot: snapshot)
+                                    astroSection(spot: spot, selectedAstro: selectedAstro)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
                             }
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-
-                            VStack(alignment: .leading, spacing: 16) {
-                                tidesSection(spot: spot, snapshot: snapshot, dayTidePoints: dayTidePoints, dayTideExtremes: dayTideExtremes, prefs: prefs)
-                                currentsSection(spot: spot, snapshot: snapshot, dayCurrents: dayCurrents)
-                                marineBuoySection(spot: spot, snapshot: snapshot, currentMarine: currentMarine, nowMs: nowMs, prefs: prefs)
-                                riverSection(spot: spot, snapshot: snapshot)
-                                astroSection(spot: spot, selectedAstro: selectedAstro)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                        } else {
+                            windSection(spot: spot, dayWeather: dayWeather, prefs: prefs)
+                            tempRainSection(spot: spot, dayWeather: dayWeather, nowMs: nowMs, prefs: prefs)
+                            tidesSection(spot: spot, snapshot: snapshot, dayTidePoints: dayTidePoints, dayTideExtremes: dayTideExtremes, prefs: prefs)
+                            currentsSection(spot: spot, snapshot: snapshot, dayCurrents: dayCurrents)
+                            marineBuoySection(spot: spot, snapshot: snapshot, currentMarine: currentMarine, nowMs: nowMs, prefs: prefs)
+                            riverSection(spot: spot, snapshot: snapshot)
+                            astroSection(spot: spot, selectedAstro: selectedAstro)
                         }
-                    } else {
-                        windSection(spot: spot, dayWeather: dayWeather, prefs: prefs)
-                        tempRainSection(spot: spot, dayWeather: dayWeather, nowMs: nowMs, prefs: prefs)
-                        tidesSection(spot: spot, snapshot: snapshot, dayTidePoints: dayTidePoints, dayTideExtremes: dayTideExtremes, prefs: prefs)
-                        currentsSection(spot: spot, snapshot: snapshot, dayCurrents: dayCurrents)
-                        marineBuoySection(spot: spot, snapshot: snapshot, currentMarine: currentMarine, nowMs: nowMs, prefs: prefs)
-                        riverSection(spot: spot, snapshot: snapshot)
-                        astroSection(spot: spot, selectedAstro: selectedAstro)
-                    }
 
-                    Text(UnitFormatter.shared.formatRelativeAge(fetchedAtEpochMs: snapshot.fetchedAtEpochMs, nowEpochMs: nowMs))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        Text(UnitFormatter.shared.formatRelativeAge(fetchedAtEpochMs: snapshot.fetchedAtEpochMs, nowEpochMs: nowMs))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding()
+                } else {
+                    ProgressView("Loading spot conditions...")
+                        .frame(maxWidth: .infinity)
+                        .padding(40)
                 }
-                .padding()
-            } else {
-                ProgressView("Loading spot conditions...")
-                    .padding(40)
+            }
+            .refreshable {
+                holder.viewModel.refresh(force: true)
             }
         }
         .navigationTitle(uiState.spot?.name ?? "Spot")
@@ -133,9 +141,6 @@ struct SpotDetailView: View {
                     showEdit = true
                 }
             }
-        }
-        .refreshable {
-            holder.viewModel.refresh(force: true)
         }
         .sheet(isPresented: $showEdit) {
             NavigationStack {
@@ -168,9 +173,13 @@ struct SpotDetailView: View {
                 HStack {
                     Text("Current Outlook")
                         .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     Spacer()
                     Text("\(snapshot.assessment.score)/100")
                         .font(.headline)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                     RatingPill(rating: snapshot.assessment.rating)
                 }
                 ForEach(snapshot.assessment.reasons, id: \.self) { reason in
