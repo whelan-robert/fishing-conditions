@@ -6,7 +6,7 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 
 ## P0 — Release & Distribution Readiness
 
-- [ ] Publish `v1.0.0` GitHub Release with macOS (`.dmg`), Windows (`.msi` / `.exe`), Android `.apk`/`.aab`, and `SHA256SUMS.txt` (automated via [`.github/workflows/desktop-installers.yml`](.github/workflows/desktop-installers.yml) on `v*` tag push) — [#1](https://github.com/whelan-robert/fishing-conditions/issues/1)
+- [x] Publish `v1.0.0` GitHub Release with macOS (`.dmg`), Windows (`.msi` / `.exe`), Android `.apk`/`.aab`, and `SHA256SUMS.txt` (automated via [`.github/workflows/desktop-installers.yml`](.github/workflows/desktop-installers.yml) on `v*` tag push) — [#1](https://github.com/whelan-robert/fishing-conditions/issues/1)
 - [ ] Configure production signing credentials & run store releases: R8/WorkManager/Widget ProGuard rules (`androidApp/proguard-rules.pro`), Android upload keystore helper (`scripts/create-android-keystore.sh`), macOS signing/notarization hooks (`desktopApp/build.gradle.kts`), Windows Authenticode CI hook, iOS App Group entitlements & widget `PrivacyInfo.xcprivacy`, and full runbook (`docs/RELEASE.md`) checked in — [#2](https://github.com/whelan-robert/fishing-conditions/issues/2)
 - [x] Sync personal Pixel device build to `org.fishingconditions.android` (replacing earlier `com.fishingconditions.android` debug build)
 
@@ -43,7 +43,7 @@ Tracked improvements for **Fishing Conditions** (`org.fishingconditions`). High-
 
 ---
 
-## Post-1.0 Backlog & UX Issues
+## v1.1 Planned Release
 
-- [ ] **Clarify or show skipped days in "Best Upcoming Daylight Windows":** `ConditionEvaluator.computeBestWindows()` (`shared/src/commonMain/kotlin/org/fishingconditions/domain/engine/ConditionEvaluator.kt`) only emits contiguous daylight stretches of ≥2 consecutive `GOOD` (`GO`) hours (capped at 6 windows), silently omitting days that only have `FAIR` (`CAUTION`) or `POOR` (`NO-GO`) conditions (e.g., `Mon 12/14`, `Fri 12/18`, `Sun 12/20`). Add a subtitle clarifying the criteria ("≥2 hr GO windows within your limits") and/or show skipped days with their limiting reason (e.g., `"No GO window — Wind / Gusts"`), plus tap-to-jump from any window row to that day's forecast tab.
+- [ ] **Clarify or show skipped days in "Best Upcoming Daylight Windows":** `ConditionEvaluator.computeBestWindows()` (`shared/src/commonMain/kotlin/org/fishingconditions/domain/engine/ConditionEvaluator.kt`) only emits contiguous daylight stretches of ≥2 consecutive `GOOD` (`GO`) hours (capped at 6 windows), silently omitting days that only have `FAIR` (`CAUTION`) or `POOR` (`NO-GO`) conditions (e.g., `Mon 12/14`, `Fri 12/18`, `Sun 12/20`). Add a subtitle clarifying the criteria ("≥2 hr GO windows within your limits") and/or show skipped days with their limiting reason (e.g., `"No GO window — Wind / Gusts"`), plus tap-to-jump from any window row to that day's forecast tab — [#11](https://github.com/whelan-robert/fishing-conditions/issues/11)
 - [ ] **Interactive OpenSeaMap Nautical Feature Inspection (Hover & Click):** Make nautical chart features (buoys, beacons, lighthouses/light characteristics, lateral/cardinal marks, anchorages, hazards, marinas) interactive when the **Nautical** layer is enabled. Query OpenStreetMap `seamark:*` vector metadata for visible map bounds (via Overpass API when zoomed in, debounced & cached locally in Room SQLite) since raster `tiles.openseamap.org` PNGs carry no metadata. Show a compact hover tooltip on Desktop/iPadOS with basic info (name, type, light characteristic) and open a full details card/sheet on click/tap (decoded INT-1/IALA tags, light color/period/range, topmark, fog signal, coordinates, and distance/bearing from the active fishing spot).
