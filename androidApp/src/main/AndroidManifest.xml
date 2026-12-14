@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+
     <application
         android:name=".FishingConditionsApp"
         android:allowBackup="true"
@@ -15,8 +19,15 @@
         android:theme="@style/Theme.FishingConditions">
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="true"
+            android:resizeableActivity="true"
             android:theme="@style/Theme.FishingConditions">
+            <layout
+                android:defaultWidth="1200dp"
+                android:defaultHeight="820dp"
+                android:minWidth="400dp"
+                android:minHeight="600dp" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

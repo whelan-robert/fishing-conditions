@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
+import android.view.MotionEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -81,6 +82,32 @@ actual fun PlatformInteractiveMap(
                     }
                 }
             )
+            // Support mouse/trackpad scroll-wheel zoom and right-click pin drops on Googlebook/ChromeOS
+            setOnGenericMotionListener { _, event ->
+                when {
+                    event.actionMasked == MotionEvent.ACTION_SCROLL -> {
+                        val vScroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+                        when {
+                            vScroll > 0f -> {
+                                controller.zoomIn()
+                                true
+                            }
+                            vScroll < 0f -> {
+                                controller.zoomOut()
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                    event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS &&
+                        event.actionButton == MotionEvent.BUTTON_SECONDARY -> {
+                        val geo = projection.fromPixels(event.x.toInt(), event.y.toInt())
+                        currentOnDropPin(geo.latitude, geo.longitude)
+                        true
+                    }
+                    else -> false
+                }
+            }
         }
     }
 

@@ -69,4 +69,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.koin.android)
     implementation(libs.osmdroid.android)
+
+    testImplementation(libs.kotlin.test)
 }
