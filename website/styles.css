@@ -651,6 +651,137 @@ code {
   font-weight: 700;
 }
 
+/* Explainer Video */
+.video-shell {
+  max-width: 880px;
+  margin-inline: auto;
+}
+
+.video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  background: #0a2433;
+}
+
+.video-facade {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  text-decoration: none;
+}
+
+.video-facade:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: -3px;
+}
+
+.video-poster {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 220ms ease;
+}
+
+.video-facade:hover .video-poster,
+.video-facade:focus-visible .video-poster {
+  transform: scale(1.02);
+}
+
+.video-play-btn {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+  transition: transform 180ms ease;
+}
+
+.video-facade:hover .video-play-btn,
+.video-facade:focus-visible .video-play-btn {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-poster,
+  .video-play-btn {
+    transition: none;
+  }
+
+  .video-facade:hover .video-poster,
+  .video-facade:focus-visible .video-poster {
+    transform: none;
+  }
+
+  .video-facade:hover .video-play-btn,
+  .video-facade:focus-visible .video-play-btn {
+    transform: translate(-50%, -50%);
+  }
+}
+
+.video-duration {
+  position: absolute;
+  right: 0.9rem;
+  bottom: 0.9rem;
+  padding: 0.24rem 0.58rem;
+  border-radius: 999px;
+  background: rgba(10, 36, 51, 0.84);
+  color: #f8fafc;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.video-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.video-meta {
+  margin-top: 1.1rem;
+  padding: 0.9rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.video-privacy-note {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.video-yt-link {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.video-yt-link:hover,
+.video-yt-link:focus-visible {
+  text-decoration: underline;
+}
+
 /* Download Section */
 .download-grid {
   display: grid;

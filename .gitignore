@@ -22,3 +22,6 @@ DerivedData/
 # Firebase CLI local state & project binding
 .firebase/
 .firebaserc
+
+# Local marketing video source (published on YouTube)
+store/media/*.mp4

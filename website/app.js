@@ -69,4 +69,25 @@
       });
     }
   }
+
+  document.querySelectorAll('a.video-facade[data-youtube-id]').forEach((facade) => {
+    facade.addEventListener('click', (event) => {
+      const videoId = facade.dataset.youtubeId;
+      const frame = facade.closest('.video-frame');
+      if (!videoId || !frame) return;
+
+      event.preventDefault();
+      const iframe = document.createElement('iframe');
+      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
+      iframe.title = 'Fishing Conditions — Explainer Video';
+      iframe.className = 'video-iframe';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      iframe.allowFullscreen = true;
+      iframe.tabIndex = -1;
+
+      frame.replaceChildren(iframe);
+      iframe.focus();
+    });
+  });
 })();

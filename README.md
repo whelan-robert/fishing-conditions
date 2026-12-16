@@ -3,6 +3,7 @@
 Local-first **Kotlin Multiplatform (KMP)** fishing weather, tide, current, and river conditions app tailored for **Puget Sound**, **Washington & Idaho rivers/lakes**, and **Cabo San Lucas, Baja Sur**.
 
 **Website:** [https://fishingconditions.org](https://fishingconditions.org)
+**Explainer Video:** [Watch on YouTube (2 min)](https://youtu.be/h20ZFO7XbdA)
 
 <p align="center">
   <img src="website/assets/desktop-preview.jpg" alt="Desktop Material 3 Adaptive Dual-Pane" width="760">
@@ -12,6 +13,16 @@ Local-first **Kotlin Multiplatform (KMP)** fishing weather, tide, current, and r
   &nbsp;&nbsp;&nbsp;
   <img src="website/assets/ios-preview.png" alt="iOS Native SwiftUI" width="240">
 </p>
+
+## Explainer Video
+
+<p align="center">
+  <a href="https://youtu.be/h20ZFO7XbdA">
+    <img src="website/assets/explainer-poster.jpg" alt="Watch the Fishing Conditions 2-minute explainer video on YouTube" width="760">
+  </a>
+</p>
+
+Watch the 2-minute walkthrough on [YouTube](https://youtu.be/h20ZFO7XbdA) (local source stored in `store/media/fishingconditions-explainer.mp4`, gitignored to keep the repository lightweight).
 
 ## Features
 
